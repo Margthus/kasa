@@ -20,6 +20,7 @@ class KnowledgeScreen extends ConsumerWidget {
     final visible = state.visibleItems;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Knowledge Base'),
         actions: [
@@ -46,12 +47,14 @@ class KnowledgeScreen extends ConsumerWidget {
               },
             )
           : CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                     child: TextField(
                       onChanged: controller.search,
+                      textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         hintText: 'ZIM ve PDF arşivinde ara (FTS5)...',
                         prefixIcon: const Icon(Icons.search_rounded),
@@ -221,7 +224,7 @@ class _EmptyKnowledgeState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Paket Marketi\'nden Kiwix/Wikipedia (.zim) indirebilir veya cihazındaki PDF / ZIM dosyalarını doğrudan içeri aktarabilirsin.',
+                  'Kaynaklar\'dan Kiwix/Wikipedia (.zim) indirebilir veya cihazındaki PDF / ZIM dosyalarını doğrudan içeri aktarabilirsin.',
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -234,7 +237,7 @@ class _EmptyKnowledgeState extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onOpenMarket,
                       icon: const Icon(Icons.storefront_rounded),
-                      label: const Text('Paket Marketi (ZIM)'),
+                      label: const Text('Kaynaklar (ZIM)'),
                     ),
                     OutlinedButton.icon(
                       onPressed: onImportLocal,

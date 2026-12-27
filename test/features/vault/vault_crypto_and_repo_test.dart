@@ -72,6 +72,12 @@ void main() {
     expect(hits, hasLength(1));
     expect(hits.first.id, id);
 
+    // Kısmi önek, kelime ortası ve Türkçe aksan-bağımsız aramalar
+    expect(await repo.searchNotes('kuz'), hasLength(1));
+    expect(await repo.searchNotes('topla'), hasLength(1));
+    expect(await repo.searchNotes('plani'), hasLength(1));
+    expect(await repo.searchNotes('aile gir'), hasLength(1));
+
     await repo.deleteNote(id);
     expect(await repo.getAllNotes(), isEmpty);
     expect(await repo.searchNotes('kuzey'), isEmpty);

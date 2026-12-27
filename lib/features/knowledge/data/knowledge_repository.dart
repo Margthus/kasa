@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/search/search_query_helper.dart';
 import '../domain/knowledge_item.dart';
 import 'zim_header_parser.dart';
 
@@ -82,31 +83,30 @@ class KnowledgeRepository {
     return items.firstWhere((e) => e.id == fileName);
   }
 
-  /// SQLite FTS5 ile Knowledge Base öğelerinde arama yapar.
+  /// SQLite FTS5 + kısmi Türkçe arama ile Knowledge Base öğelerinde arama yapar.
   Future<List<KnowledgeItem>> searchItems(String query) async {
     final trimmed = query.trim();
     final all = await listAllItems();
     if (trimmed.isEmpty) return all;
 
+    final hitIds = <String>{};
     try {
       final hits = await db.searchFullText(trimmed, limit: 50);
-      final hitIds = hits
-          .where((h) => h.sourceType == _ftsSourceType)
-          .map((h) => h.sourceId)
-          .toSet();
-      if (hitIds.isNotEmpty) {
-        return all.where((item) => hitIds.contains(item.id)).toList();
-      }
+      hitIds.addAll(
+        hits.where((h) => h.sourceType == _ftsSourceType).map((h) => h.sourceId),
+      );
     } catch (_) {
-      // Fallback
+      // Kısmi eşleştirme ile devam edilir.
     }
 
-    final q = trimmed.toLowerCase();
     return all
         .where(
           (item) =>
-              item.title.toLowerCase().contains(q) ||
-              item.id.toLowerCase().contains(q),
+              hitIds.contains(item.id) ||
+              SearchQueryHelper.matchesAllTokens(
+                trimmed,
+                [item.title, item.id],
+              ),
         )
         .toList();
   }

@@ -429,7 +429,7 @@ class _EmptyModelsState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Paket Marketi\'nden 469 MB\'lık Qwen 2.5 0.5B veya 1.5B/3B GGUF modellerini indirebilir ya da cihazındaki bir .gguf dosyasını ekleyebilirsin.',
+                  'Kaynaklar\'dan Gemma 4 E2B veya Qwen 2.5 GGUF modellerini indirebilir ya da cihazındaki bir .gguf dosyasını ekleyebilirsin.',
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -446,7 +446,7 @@ class _EmptyModelsState extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onOpenMarket,
                       icon: const Icon(Icons.storefront_rounded),
-                      label: const Text('Paket Marketi (AI Modelleri)'),
+                      label: const Text('Kaynaklar (AI Modelleri)'),
                     ),
                     OutlinedButton.icon(
                       onPressed: onImportGguf,

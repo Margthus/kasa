@@ -13,11 +13,15 @@ class MainActivity : FlutterFragmentActivity() {
         private const val TORRENT_METHOD_CHANNEL = "com.example.kasa/torrent"
         private const val TORRENT_EVENT_CHANNEL = "com.example.kasa/torrent_events"
         private const val KIWIX_METHOD_CHANNEL = "com.example.kasa/kiwix"
+        private const val TELEMETRY_METHOD_CHANNEL = "com.example.kasa/telemetry"
+        private const val CONNECTIVITY_EVENT_CHANNEL = "com.example.kasa/connectivity"
     }
 
     private val kiwixServerManager = KiwixServerManager()
     private val kiwixExecutor = Executors.newSingleThreadExecutor()
+    private val telemetryExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var telemetryManager: DeviceTelemetryManager? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -121,9 +125,51 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("KIWIX_ERROR", e.message ?: "Kiwix server error", null)
             }
         }
+
+        val telemetry = telemetryManager ?: DeviceTelemetryManager(applicationContext).also {
+            telemetryManager = it
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            TELEMETRY_METHOD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getTelemetry" -> {
+                    telemetryExecutor.execute {
+                        try {
+                            val data = telemetry.getTelemetry()
+                            mainHandler.post { result.success(data) }
+                        } catch (e: Throwable) {
+                            mainHandler.post {
+                                result.error("TELEMETRY_ERROR", e.message ?: "Telemetry error", null)
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CONNECTIVITY_EVENT_CHANNEL
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                telemetry.setConnectivityListener { online ->
+                    events?.success(online)
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                telemetry.setConnectivityListener(null)
+            }
+        })
     }
 
     override fun onDestroy() {
+        telemetryManager?.dispose()
+        telemetryExecutor.shutdownNow()
         kiwixServerManager.stop()
         super.onDestroy()
     }

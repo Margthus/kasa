@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import '../search/search_query_helper.dart';
+
 part 'app_database.g.dart';
 
 class InstalledPackages extends Table {
@@ -153,41 +155,88 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// SQLite FTS5 üzerinde tam metin araması yapar.
+  /// SQLite FTS5 üzerinde önek (prefix) + Türkçe uyumlu kısmi metin araması yapar.
+  ///
+  /// [rawFtsQuery] `true` verildiğinde sorgu doğrudan FTS5 `MATCH` ifadesi olarak
+  /// çalıştırılır (örn. RAG `OR` sorguları için). Varsayılan olarak kullanıcı
+  /// girdisi otomatik önek sorgusuna çevrilir ve gerekirse alt-dize/aksan-bağımsız
+  /// eşleşmelerle tamamlanır.
   Future<List<FtsSearchResult>> searchFullText(
     String query, {
     int limit = 25,
+    bool rawFtsQuery = false,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
 
-    final rows = await customSelect(
-      '''
-      SELECT
-        source_type,
-        source_id,
-        title,
-        snippet(kasa_search_fts, 3, '[', ']', '...', 12) AS snippet
-      FROM kasa_search_fts
-      WHERE kasa_search_fts MATCH ?
-      ORDER BY rank
-      LIMIT ?
-      ''',
-      variables: [
-        Variable.withString(trimmed),
-        Variable.withInt(limit),
-      ],
-    ).get();
+    final merged = <String, FtsSearchResult>{};
 
-    return rows
-        .map(
-          (row) => FtsSearchResult(
+    final ftsQuery = rawFtsQuery
+        ? trimmed
+        : SearchQueryHelper.buildFtsPrefixQuery(trimmed);
+
+    if (ftsQuery.isNotEmpty) {
+      try {
+        final rows = await customSelect(
+          '''
+          SELECT
+            source_type,
+            source_id,
+            title,
+            snippet(kasa_search_fts, 3, '[', ']', '...', 12) AS snippet
+          FROM kasa_search_fts
+          WHERE kasa_search_fts MATCH ?
+          ORDER BY rank
+          LIMIT ?
+          ''',
+          variables: [
+            Variable.withString(ftsQuery),
+            Variable.withInt(limit),
+          ],
+        ).get();
+
+        for (final row in rows) {
+          final item = FtsSearchResult(
             sourceType: row.read<String>('source_type'),
             sourceId: row.read<String>('source_id'),
             title: row.read<String>('title'),
             snippet: row.read<String>('snippet'),
-          ),
-        )
-        .toList();
+          );
+          merged['${item.sourceType}::${item.sourceId}'] = item;
+        }
+      } catch (_) {
+        // Özel karakter / FTS5 sözdizimi hatasında aşağıdaki kısmi eşleştirme devreye girer.
+      }
+    }
+
+    if (!rawFtsQuery && merged.length < limit) {
+      final allRows = await customSelect(
+        '''
+        SELECT source_type, source_id, title, body
+        FROM kasa_search_fts
+        ''',
+      ).get();
+
+      for (final row in allRows) {
+        if (merged.length >= limit) break;
+        final sourceType = row.read<String>('source_type');
+        final sourceId = row.read<String>('source_id');
+        final key = '$sourceType::$sourceId';
+        if (merged.containsKey(key)) continue;
+
+        final title = row.read<String>('title');
+        final body = row.read<String>('body');
+        if (SearchQueryHelper.matchesAllTokens(trimmed, [title, body])) {
+          merged[key] = FtsSearchResult(
+            sourceType: sourceType,
+            sourceId: sourceId,
+            title: title,
+            snippet: SearchQueryHelper.buildExcerpt(body, trimmed),
+          );
+        }
+      }
+    }
+
+    return merged.values.take(limit).toList();
   }
 }

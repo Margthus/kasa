@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/search/search_query_helper.dart';
 import '../domain/survival_guide_item.dart';
 
 /// İndirilen Survival paketlerini (JSON) Drift veritabanına ve SQLite FTS5 indeksine aktarır.
@@ -77,40 +78,47 @@ class SurvivalRepository {
     return rows.map(_mapRow).toList();
   }
 
-  /// SQLite FTS5 kullanarak acil durum rehberlerinde tam metin araması yapar.
+  /// SQLite FTS5 + kısmi Türkçe arama kullanarak acil durum rehberlerinde arama yapar.
   Future<List<SurvivalGuideItem>> searchGuides(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return getAllGuides();
 
+    final orderedSlugs = <String>[];
     try {
       final ftsResults = await db.searchFullText(trimmed, limit: 50);
-      final slugs = ftsResults
-          .where((r) => r.sourceType == _ftsSourceType)
-          .map((r) => r.sourceId)
-          .toList();
-      if (slugs.isEmpty) return const [];
-
-      final rows = await (db.select(db.survivalGuides)
-            ..where((t) => t.slug.isIn(slugs)))
-          .get();
-      final bySlug = {for (final r in rows) r.slug: _mapRow(r)};
-      return slugs
-          .where(bySlug.containsKey)
-          .map((s) => bySlug[s]!)
-          .toList();
+      orderedSlugs.addAll(
+        ftsResults
+            .where((r) => r.sourceType == _ftsSourceType)
+            .map((r) => r.sourceId),
+      );
     } catch (_) {
-      // Özel FTS5 karakterleri girildiyse güvenli fallback arama.
-      final all = await getAllGuides();
-      final q = trimmed.toLowerCase();
-      return all
-          .where(
-            (g) =>
-                g.title.toLowerCase().contains(q) ||
-                g.bodyMarkdown.toLowerCase().contains(q) ||
-                g.category.toLowerCase().contains(q),
-          )
-          .toList();
+      // Aşağıdaki kısmi arama devreye girer.
     }
+
+    final all = await getAllGuides();
+    final bySlug = {for (final g in all) g.slug: g};
+    final result = <SurvivalGuideItem>[];
+    final seen = <String>{};
+
+    for (final slug in orderedSlugs) {
+      final guide = bySlug[slug];
+      if (guide != null && seen.add(slug)) {
+        result.add(guide);
+      }
+    }
+
+    for (final g in all) {
+      if (seen.contains(g.slug)) continue;
+      if (SearchQueryHelper.matchesAllTokens(
+        trimmed,
+        [g.title, g.bodyMarkdown, g.category],
+      )) {
+        seen.add(g.slug);
+        result.add(g);
+      }
+    }
+
+    return result;
   }
 
   SurvivalGuideItem _mapRow(SurvivalGuide row) {

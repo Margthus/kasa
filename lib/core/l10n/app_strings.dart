@@ -33,8 +33,18 @@ enum KasaLanguage {
 
 class AppStrings {
   const AppStrings._({
-    required this.offlineReadyTitle,
-    required this.offlineReadySubtitle,
+    required this.dashboardSearchHint,
+    required this.dashboardModulesLabel,
+    required this.dashboardActiveSystems,
+    required this.navHome,
+    required this.navAi,
+    required this.navMaps,
+    required this.navMarket,
+    required this.storageBreakdownTitle,
+    required this.storageMapsLabel,
+    required this.storageOtherLabel,
+    required this.storageFreeLabel,
+    required this.mostStableLabel,
     required this.settingsTitle,
     required this.appearanceSection,
     required this.languageSection,
@@ -76,8 +86,18 @@ class AppStrings {
     required this.subMarket,
   });
 
-  final String offlineReadyTitle;
-  final String offlineReadySubtitle;
+  final String dashboardSearchHint;
+  final String dashboardModulesLabel;
+  final String dashboardActiveSystems;
+  final String navHome;
+  final String navAi;
+  final String navMaps;
+  final String navMarket;
+  final String storageBreakdownTitle;
+  final String storageMapsLabel;
+  final String storageOtherLabel;
+  final String storageFreeLabel;
+  final String mostStableLabel;
   final String settingsTitle;
   final String appearanceSection;
   final String languageSection;
@@ -122,8 +142,18 @@ class AppStrings {
 
   static const Map<KasaLanguage, AppStrings> _byLanguage = {
     KasaLanguage.tr: AppStrings._(
-      offlineReadyTitle: 'Çevrimdışı Çekirdek Hazır',
-      offlineReadySubtitle: 'SQLCipher + FTS5 çekirdeği aktif • 6 ana sistem bağlı',
+      dashboardSearchHint: 'Çevrimdışı arşivde ara (FTS5)...',
+      dashboardModulesLabel: 'SİSTEM MODÜLLERİ',
+      dashboardActiveSystems: '6 MODÜL',
+      navHome: 'Ana Sayfa',
+      navAi: 'AI',
+      navMaps: 'Harita',
+      navMarket: 'Kaynaklar',
+      storageBreakdownTitle: 'DEPOLAMA DAĞILIMI',
+      storageMapsLabel: 'Harita',
+      storageOtherLabel: 'Diğer',
+      storageFreeLabel: 'Boş',
+      mostStableLabel: 'En Stabil',
       settingsTitle: 'Ayarlar',
       appearanceSection: 'Görünüm ve Pil Profili',
       languageSection: 'Uygulama Dili / App Language',
@@ -133,7 +163,7 @@ class AppStrings {
       themeDarkLabel: 'Koyu • Rust Turuncusu',
       themeOledLabel: 'Acil Durum • OLED Siyah',
       themeLightLabel: 'Açık',
-      marketTitle: 'Paket Marketi',
+      marketTitle: 'Kaynaklar',
       offlineStorageTitle: 'Çevrimdışı Depolama',
       installedPackagesSummary:
           'kurulu paket • Tüm içerikler isteğe bağlı indirilir',
@@ -163,11 +193,21 @@ class AppStrings {
       subMaps: 'Vektör harita ve GPS',
       subSurvival: 'Acil durum rehberleri',
       subVault: 'Şifreli notlar ve belgeler',
-      subMarket: 'Paket Marketi ve depolama',
+      subMarket: 'Kaynaklar ve depolama',
     ),
     KasaLanguage.en: AppStrings._(
-      offlineReadyTitle: 'Offline Core Ready',
-      offlineReadySubtitle: 'SQLCipher + FTS5 engine active • 6 core systems linked',
+      dashboardSearchHint: 'Search offline archive (FTS5)...',
+      dashboardModulesLabel: 'CORE MODULES',
+      dashboardActiveSystems: '6 MODULES',
+      navHome: 'Home',
+      navAi: 'AI',
+      navMaps: 'Maps',
+      navMarket: 'Assets',
+      storageBreakdownTitle: 'STORAGE BREAKDOWN',
+      storageMapsLabel: 'Maps',
+      storageOtherLabel: 'Other',
+      storageFreeLabel: 'Free',
+      mostStableLabel: 'Most Stable',
       settingsTitle: 'Settings',
       appearanceSection: 'Appearance & Battery Profile',
       languageSection: 'App Language',
@@ -177,7 +217,7 @@ class AppStrings {
       themeDarkLabel: 'Dark • Rust Orange',
       themeOledLabel: 'Emergency • OLED Black',
       themeLightLabel: 'Light',
-      marketTitle: 'Package Market',
+      marketTitle: 'Assets',
       offlineStorageTitle: 'Offline Storage',
       installedPackagesSummary:
           'installed packages • All data is downloaded on demand',
@@ -207,7 +247,7 @@ class AppStrings {
       subMaps: 'Vector maps & GPS',
       subSurvival: 'Emergency field guides',
       subVault: 'Encrypted notes & files',
-      subMarket: 'Package Market & storage',
+      subMarket: 'Assets & storage',
     ),
   };
 }

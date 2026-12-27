@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/search/search_query_helper.dart';
 import '../../../core/security/vault_file_crypto.dart';
 
 /// Personal Vault notları (Drift + FTS5) ve AES-256-GCM şifreli dosya deposu.
@@ -89,32 +90,43 @@ class VaultRepository {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return getAllNotes();
 
+    final orderedIds = <int>[];
     try {
       final fts = await db.searchFullText(trimmed, limit: 50);
-      final ids = fts
-          .where((r) => r.sourceType == _ftsSourceType)
-          .map((r) => int.tryParse(r.sourceId))
-          .whereType<int>()
-          .toList();
-      if (ids.isEmpty) return const [];
-
-      final rows = await (db.select(db.vaultNotes)
-            ..where((t) => t.id.isIn(ids)))
-          .get();
-      final byId = {for (final r in rows) r.id: r};
-      return ids.where(byId.containsKey).map((id) => byId[id]!).toList();
+      orderedIds.addAll(
+        fts
+            .where((r) => r.sourceType == _ftsSourceType)
+            .map((r) => int.tryParse(r.sourceId))
+            .whereType<int>(),
+      );
     } catch (_) {
-      final all = await getAllNotes();
-      final q = trimmed.toLowerCase();
-      return all
-          .where(
-            (n) =>
-                n.title.toLowerCase().contains(q) ||
-                n.content.toLowerCase().contains(q) ||
-                n.tags.toLowerCase().contains(q),
-          )
-          .toList();
+      // Aşağıdaki kısmi arama devreye girer.
     }
+
+    final all = await getAllNotes();
+    final byId = {for (final n in all) n.id: n};
+    final result = <VaultNote>[];
+    final seen = <int>{};
+
+    for (final id in orderedIds) {
+      final note = byId[id];
+      if (note != null && seen.add(id)) {
+        result.add(note);
+      }
+    }
+
+    for (final n in all) {
+      if (seen.contains(n.id)) continue;
+      if (SearchQueryHelper.matchesAllTokens(
+        trimmed,
+        [n.title, n.content, n.tags],
+      )) {
+        seen.add(n.id);
+        result.add(n);
+      }
+    }
+
+    return result;
   }
 
   /// Verilen ham dosyayı AES-256-GCM ile şifreleyip `.kasaenc` olarak kasaya yazar.

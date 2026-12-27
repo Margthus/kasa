@@ -35,6 +35,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Personal Vault'),
         actions: [
@@ -59,6 +60,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: TextField(
               onChanged: controller.searchNotes,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Şifreli notlarda ara (FTS5)...',
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -91,6 +93,8 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                     ),
                   )
                 : ListView.separated(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                     itemCount: state.notes.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),

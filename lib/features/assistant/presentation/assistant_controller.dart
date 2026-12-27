@@ -167,7 +167,7 @@ class AssistantController extends Notifier<AssistantState> {
     final activeModel = state.activeModel;
     if (activeModel == null) {
       state = state.copyWith(
-        errorMessage: 'Önce Paket Marketi\'nden bir GGUF modeli indirin.',
+        errorMessage: 'Önce Kaynaklar\'dan bir GGUF modeli indirin.',
       );
       return;
     }

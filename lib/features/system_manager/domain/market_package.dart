@@ -16,6 +16,7 @@ class MarketPackage {
     required this.fileName,
     this.minRamGb,
     this.tags = const [],
+    this.isMostStable = false,
   });
 
   final String id;
@@ -32,6 +33,7 @@ class MarketPackage {
   final String fileName;
   final int? minRamGb;
   final List<String> tags;
+  final bool isMostStable;
 
   factory MarketPackage.fromJson(Map<String, dynamic> json) {
     return MarketPackage(
@@ -50,6 +52,7 @@ class MarketPackage {
       fileName: json['fileName'] as String,
       minRamGb: (json['minRamGb'] as num?)?.toInt(),
       tags: (json['tags'] as List<dynamic>?)?.cast<String>() ?? const [],
+      isMostStable: json['isMostStable'] == true,
     );
   }
 

@@ -37,5 +37,12 @@ void main() {
     expect(results, hasLength(1));
     expect(results.first.sourceType, 'vault_note');
     expect(results.first.title, 'Acil Su Arıtma Notu');
+
+    // Kısmi önek (prefix), 2 harfli, kelime ortası ve Türkçe aksan-bağımsız aramalar
+    expect(await db.searchFullText('kay'), hasLength(1));
+    expect(await db.searchFullText('su'), hasLength(1));
+    expect(await db.searchFullText('natma'), hasLength(1));
+    expect(await db.searchFullText('arit'), hasLength(1));
+    expect(await db.searchFullText('su ar'), hasLength(1));
   });
 }

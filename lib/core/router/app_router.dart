@@ -9,26 +9,53 @@ import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/survival/presentation/survival_screen.dart';
 import '../../features/system_manager/presentation/system_manager_screen.dart';
 import '../../features/vault/presentation/vault_screen.dart';
+import 'kasa_shell_scaffold.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const DashboardScreen(),
-      ),
-      GoRoute(
-        path: '/assistant',
-        builder: (context, state) => const AssistantScreen(),
+      ShellRoute(
+        builder: (context, state, child) => KasaShellScaffold(
+          currentLocation: state.uri.path,
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: '/',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: DashboardScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/assistant',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: AssistantScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/maps',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: MapsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/system-manager',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SystemManagerScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/settings',
+            pageBuilder: (context, state) => const NoTransitionPage(
+              child: SettingsScreen(),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: '/knowledge',
         builder: (context, state) => const KnowledgeScreen(),
-      ),
-      GoRoute(
-        path: '/maps',
-        builder: (context, state) => const MapsScreen(),
       ),
       GoRoute(
         path: '/survival',
@@ -37,14 +64,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/vault',
         builder: (context, state) => const VaultScreen(),
-      ),
-      GoRoute(
-        path: '/system-manager',
-        builder: (context, state) => const SystemManagerScreen(),
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );

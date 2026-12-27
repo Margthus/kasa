@@ -93,7 +93,7 @@ class OfflineRagService {
 
     List<FtsSearchResult> hits;
     try {
-      hits = await db.searchFullText(ftsQuery, limit: 12);
+      hits = await db.searchFullText(ftsQuery, limit: 12, rawFtsQuery: true);
     } catch (_) {
       return const RagContext(sources: [], systemPrompt: baseSystemPrompt);
     }

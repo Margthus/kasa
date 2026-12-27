@@ -66,12 +66,14 @@ class KnowledgeController extends Notifier<KnowledgeState> {
     return const KnowledgeState();
   }
 
-  Future<void> loadItems() async {
-    state = state.copyWith(isLoading: true, clearStatus: true);
+  Future<void> loadItems({bool showLoading = true}) async {
+    if (showLoading) {
+      state = state.copyWith(isLoading: true, clearStatus: true);
+    }
     try {
       final repo = await ref.read(knowledgeRepositoryProvider.future);
       if (repo == null) {
-        state = state.copyWith(isLoading: false);
+        if (showLoading) state = state.copyWith(isLoading: false);
         return;
       }
       final items = state.searchQuery.trim().isEmpty
@@ -93,7 +95,7 @@ class KnowledgeController extends Notifier<KnowledgeState> {
 
   Future<void> search(String query) async {
     state = state.copyWith(searchQuery: query);
-    await loadItems();
+    await loadItems(showLoading: false);
   }
 
   Future<void> importFromDevice() async {

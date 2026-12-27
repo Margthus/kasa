@@ -51,5 +51,12 @@ void main() {
     final searchResults = await repo.searchGuides('turnike');
     expect(searchResults, hasLength(1));
     expect(searchResults.first.slug, 'bleeding-control');
+
+    // Kısmi önek, kelime ortası ve Türkçe aksan-bağımsız aramalar
+    expect((await repo.searchGuides('tur')).first.slug, 'bleeding-control');
+    expect((await repo.searchGuides('kan')).first.slug, 'bleeding-control');
+    expect((await repo.searchGuides('ilk')).first.slug, 'bleeding-control');
+    expect((await repo.searchGuides('arit')).first.slug, 'water-boiling');
+    expect((await repo.searchGuides('su kay')).first.slug, 'water-boiling');
   });
 }
