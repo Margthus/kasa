@@ -61,15 +61,22 @@ class TorrentEngineManager(
 
         val settings = SettingsPack().apply {
             downloadRateLimit(0) // sınırsız indirme
-            uploadRateLimit(16 * 1024) // minimal protokol trafiği (seeding kapalı)
+            uploadRateLimit(0) // ACK/request boğulmasını önler (bitince zaten oturumdan silinir)
             connectionsLimit(200)
             activeDownloads(3)
             activeSeeds(0)
             setInteger(settings_pack.int_types.max_out_request_queue.swigValue(), 500)
+            setInteger(settings_pack.int_types.aio_threads.swigValue(), 4)
+            setInteger(settings_pack.int_types.max_http_recv_buffer_size.swigValue(), 4 * 1024 * 1024)
+            setBoolean(settings_pack.bool_types.rate_limit_ip_overhead.swigValue(), false)
             setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
+            setString(
+                settings_pack.string_types.dht_bootstrap_nodes.swigValue(),
+                "router.bittorrent.com:6881,dht.transmissionbt.com:6881,router.utorrent.com:6881,dht.aelitis.com:6881"
+            )
         }
 
         session.start(SessionParams(settings))
