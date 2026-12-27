@@ -1,6 +1,8 @@
 package com.example.kasa
 
+import android.content.Context
 import org.kiwix.libkiwix.Book
+import org.kiwix.libkiwix.JNIKiwix
 import org.kiwix.libkiwix.Library
 import org.kiwix.libkiwix.Server
 import org.kiwix.libzim.Archive
@@ -13,13 +15,18 @@ import java.net.ServerSocket
  * tam madde okuma, gömülü görseller ve dahili Kiwix arama çubuğunu sunar.
  */
 class KiwixServerManager {
+    private var jniKiwix: JNIKiwix? = null
     private var server: Server? = null
     private var library: Library? = null
     private var archive: Archive? = null
 
     @Synchronized
-    fun startForZim(zimFilePath: String): Map<String, Any> {
+    fun startForZim(context: Context, zimFilePath: String): Map<String, Any> {
         stop()
+
+        if (jniKiwix == null) {
+            jniKiwix = JNIKiwix(context.applicationContext)
+        }
 
         val file = File(zimFilePath)
         if (!file.exists()) {

@@ -93,7 +93,7 @@ class MainActivity : FlutterFragmentActivity() {
                     "startZimServer" -> {
                         val zimPath = call.argument<String>("zimPath")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing zimPath", null)
-                        val info = kiwixServerManager.startForZim(zimPath)
+                        val info = kiwixServerManager.startForZim(applicationContext, zimPath)
                         result.success(info)
                     }
 
@@ -104,7 +104,7 @@ class MainActivity : FlutterFragmentActivity() {
 
                     else -> result.notImplemented()
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 result.error("KIWIX_ERROR", e.message ?: "Kiwix server error", null)
             }
         }
