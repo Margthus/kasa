@@ -10,6 +10,17 @@ class LocalModelInfo {
   final String name;
   final String filePath;
   final int sizeBytes;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LocalModelInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          filePath == other.filePath;
+
+  @override
+  int get hashCode => Object.hash(id, filePath);
 }
 
 class AssistantMessage {

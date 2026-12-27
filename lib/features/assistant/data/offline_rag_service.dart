@@ -61,7 +61,7 @@ class OfflineRagService {
   };
 
   static const baseSystemPrompt =
-      'Sen KASA çevrimdışı asistanısın. İnternet olmadan çalışıyorsun. Kısa, net, güvenilir ve pratik yanıtlar ver. Kullanıcının dilinde yanıtla.';
+      'You are KASA, a helpful, friendly, and knowledgeable general-purpose assistant. Always answer the user directly and helpfully in the exact same language they use (reply in Turkish when asked in Turkish). Answer everyday questions such as recipes, science, coding, and survival advice freely without refusing.';
 
   /// Doğal dil sorusundan güvenli FTS5 `OR` sorgusu üretir.
   static String buildSafeFtsQuery(String userQuestion) {
@@ -135,7 +135,7 @@ class OfflineRagService {
 
     final augmentedPrompt = '''$baseSystemPrompt
 
-Aşağıdaki doğrulanmış KASA çevrimdışı kaynaklarını öncelikli olarak kullanarak yanıt ver ve kullandığın kaynağın adını kısaca belirt:
+Use the following verified local reference notes if they are relevant to the user's question, and mention the source title briefly:
 
 ${contextBuffer.toString().trim()}''';
 

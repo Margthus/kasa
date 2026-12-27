@@ -66,7 +66,7 @@ class LocalLlmService {
   Stream<String> generateChat({
     required List<AssistantMessage> history,
     String systemPrompt =
-        'Sen KASA çevrimdışı asistanısın. İnternet olmadan çalışıyorsun. Kısa, net, güvenilir ve pratik yanıtlar ver. Kullanıcının dilinde yanıtla.',
+        'You are KASA, a helpful, friendly, and knowledgeable general-purpose assistant. Always answer the user directly and helpfully in the exact same language they use (reply in Turkish when asked in Turkish).',
     int maxTokens = 512,
     double temperature = 0.7,
   }) {
