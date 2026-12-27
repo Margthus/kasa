@@ -22,16 +22,27 @@ void main() {
 
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((HttpRequest request) async {
+      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+      if (request.method == 'HEAD') {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.headers.contentLength = payloadBytes.length;
+        await request.response.close();
+        return;
+      }
+
       final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
       if (rangeHeader != null && rangeHeader.startsWith('bytes=')) {
-        final start =
-            int.parse(rangeHeader.substring('bytes='.length).split('-').first);
-        final slice = payloadBytes.sublist(start);
+        final rangeSpec = rangeHeader.substring('bytes='.length).split('-');
+        final start = int.parse(rangeSpec[0]);
+        final end = (rangeSpec.length > 1 && rangeSpec[1].isNotEmpty)
+            ? int.parse(rangeSpec[1])
+            : payloadBytes.length - 1;
+        final slice = payloadBytes.sublist(start, end + 1);
         request.response.statusCode = HttpStatus.partialContent;
         request.response.headers.contentLength = slice.length;
         request.response.headers.set(
           HttpHeaders.contentRangeHeader,
-          'bytes $start-${payloadBytes.length - 1}/${payloadBytes.length}',
+          'bytes $start-$end/${payloadBytes.length}',
         );
         request.response.add(slice);
       } else {
@@ -69,6 +80,30 @@ void main() {
     expect(await result.readAsBytes(), equals(payloadBytes));
   });
 
+  test('downloads with 4 parallel Range connections and verifies SHA-256',
+      () async {
+    final parallelService = ResumableDownloadService(
+      parallelConnections: 4,
+      parallelThresholdBytes: 1024,
+    );
+    try {
+      final dest = File(p.join(tempDir.path, 'parallel.bin'));
+      final url = Uri.parse('http://127.0.0.1:${server.port}/parallel.bin');
+
+      final result = await parallelService.downloadWithResume(
+        id: 'test-parallel',
+        url: url,
+        destinationFile: dest,
+        expectedSha256: payloadSha256,
+      );
+
+      expect(await result.exists(), isTrue);
+      expect(await result.readAsBytes(), equals(payloadBytes));
+    } finally {
+      parallelService.dispose();
+    }
+  });
+
   test('resumes partial download using HTTP Range header', () async {
     final dest = File(p.join(tempDir.path, 'resumed.bin'));
     final partFile = File('${dest.path}.part');
@@ -99,7 +134,8 @@ void main() {
         id: 'test-bad-hash',
         url: url,
         destinationFile: dest,
-        expectedSha256: '0000000000000000000000000000000000000000000000000000000000000000',
+        expectedSha256:
+            '0000000000000000000000000000000000000000000000000000000000000000',
       ),
       throwsA(isA<Sha256MismatchException>()),
     );

@@ -584,18 +584,22 @@ class _MarketPackageCard extends StatelessWidget {
         );
 
       case PackageInstallStatus.downloading:
+        final speedText = downloadState.bytesPerSecond > 0
+            ? ' • ${formatBytes(downloadState.bytesPerSecond.round())}/s'
+            : '';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             LinearProgressIndicator(
               value: downloadState.progress > 0 ? downloadState.progress : null,
+              color: colorScheme.primary,
             ),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    '${formatBytes(downloadState.downloadedBytes)} / ${formatBytes(downloadState.totalBytes)}',
+                    '${formatBytes(downloadState.downloadedBytes)} / ${formatBytes(downloadState.totalBytes)}$speedText',
                     style: textTheme.labelSmall,
                   ),
                 ),
@@ -616,7 +620,10 @@ class _MarketPackageCard extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LinearProgressIndicator(value: downloadState.progress),
+            LinearProgressIndicator(
+              value: downloadState.progress,
+              color: colorScheme.primary,
+            ),
             const SizedBox(height: 8),
             Row(
               children: [

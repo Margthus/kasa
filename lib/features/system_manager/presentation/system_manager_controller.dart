@@ -316,13 +316,14 @@ class SystemManagerController extends Notifier<SystemManagerState> {
         url: targetUri,
         destinationFile: destination,
         expectedSha256: expectedSha256,
-        onProgress: (downloaded, total) {
+        onProgress: (downloaded, total, bytesPerSecond) {
           _updatePackageState(
             pkg.id,
             state.stateFor(pkg).copyWith(
                   status: PackageInstallStatus.downloading,
                   downloadedBytes: downloaded,
                   totalBytes: total > 0 ? total : pkg.sizeBytes,
+                  bytesPerSecond: bytesPerSecond,
                 ),
           );
         },

@@ -7,6 +7,7 @@ class PackageDownloadState {
     this.status = PackageInstallStatus.available,
     this.downloadedBytes = 0,
     this.totalBytes = 0,
+    this.bytesPerSecond = 0,
     this.localPath,
     this.errorMessage,
   });
@@ -15,6 +16,7 @@ class PackageDownloadState {
   final PackageInstallStatus status;
   final int downloadedBytes;
   final int totalBytes;
+  final double bytesPerSecond;
   final String? localPath;
   final String? errorMessage;
 
@@ -27,6 +29,7 @@ class PackageDownloadState {
     PackageInstallStatus? status,
     int? downloadedBytes,
     int? totalBytes,
+    double? bytesPerSecond,
     String? localPath,
     String? errorMessage,
     bool clearError = false,
@@ -36,6 +39,7 @@ class PackageDownloadState {
       status: status ?? this.status,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
+      bytesPerSecond: bytesPerSecond ?? this.bytesPerSecond,
       localPath: localPath ?? this.localPath,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
