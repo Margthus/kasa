@@ -9,7 +9,10 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val TORRENT_METHOD_CHANNEL = "com.example.kasa/torrent"
         private const val TORRENT_EVENT_CHANNEL = "com.example.kasa/torrent_events"
+        private const val KIWIX_METHOD_CHANNEL = "com.example.kasa/kiwix"
     }
+
+    private val kiwixServerManager = KiwixServerManager()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -80,5 +83,35 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("TORRENT_ERROR", e.message ?: "Torrent engine error", null)
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            KIWIX_METHOD_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "startZimServer" -> {
+                        val zimPath = call.argument<String>("zimPath")
+                            ?: return@setMethodCallHandler result.error("ARG", "Missing zimPath", null)
+                        val info = kiwixServerManager.startForZim(zimPath)
+                        result.success(info)
+                    }
+
+                    "stopZimServer" -> {
+                        kiwixServerManager.stop()
+                        result.success(true)
+                    }
+
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("KIWIX_ERROR", e.message ?: "Kiwix server error", null)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        kiwixServerManager.stop()
+        super.onDestroy()
     }
 }
