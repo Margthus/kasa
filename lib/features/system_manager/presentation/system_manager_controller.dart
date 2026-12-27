@@ -5,7 +5,6 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/downloads/download_package.dart';
-import '../../../core/l10n/app_strings.dart';
 import '../data/installed_packages_repository.dart';
 import '../data/kiwix_opds_service.dart';
 import '../data/package_catalog_repository.dart';
@@ -43,6 +42,8 @@ final resumableDownloadServiceProvider = Provider<ResumableDownloadService>(
 class SystemManagerState {
   const SystemManagerState({
     required this.catalog,
+    this.availableLanguages = KiwixOpdsService.defaultLanguages,
+    this.hasLiveLanguages = false,
     this.selectedCategory,
     this.selectedLanguageCode,
     this.searchQuery = '',
@@ -55,6 +56,8 @@ class SystemManagerState {
   });
 
   final List<MarketPackage> catalog;
+  final List<KiwixLanguageOption> availableLanguages;
+  final bool hasLiveLanguages;
   final KasaPackageType? selectedCategory;
   final String? selectedLanguageCode;
   final String searchQuery;
@@ -93,6 +96,8 @@ class SystemManagerState {
 
   SystemManagerState copyWith({
     List<MarketPackage>? catalog,
+    List<KiwixLanguageOption>? availableLanguages,
+    bool? hasLiveLanguages,
     KasaPackageType? selectedCategory,
     bool clearCategory = false,
     String? selectedLanguageCode,
@@ -108,6 +113,8 @@ class SystemManagerState {
   }) {
     return SystemManagerState(
       catalog: catalog ?? this.catalog,
+      availableLanguages: availableLanguages ?? this.availableLanguages,
+      hasLiveLanguages: hasLiveLanguages ?? this.hasLiveLanguages,
       selectedCategory:
           clearCategory ? null : (selectedCategory ?? this.selectedCategory),
       selectedLanguageCode: clearLanguage
@@ -153,28 +160,44 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     state = state.copyWith(searchQuery: query);
   }
 
+  /// Kiwix'in desteklediği tüm dilleri `/catalog/v2/languages` üzerinden çeker.
+  Future<void> loadAllKiwixLanguages() async {
+    if (state.hasLiveLanguages) return;
+    try {
+      final languages =
+          await ref.read(kiwixOpdsServiceProvider).fetchSupportedLanguages();
+      if (languages.isNotEmpty) {
+        state = state.copyWith(
+          availableLanguages: languages,
+          hasLiveLanguages: true,
+        );
+      }
+    } catch (_) {
+      // Çevrimdışı durumda varsayılan dil listesi korunur.
+    }
+  }
+
   /// Resmi Kiwix OPDS v2 API'sinden (`library.kiwix.org/catalog/v2/entries`)
-  /// seçili dil(ler) ve arama sorgusu için canlı ZIM arşivlerini çeker.
+  /// seçili dil (veya tüm diller) ve arama sorgusu için canlı ZIM arşivlerini çeker.
   Future<void> syncKiwixCatalog() async {
     state = state.copyWith(isFetchingKiwix: true, clearKiwixError: true);
 
     try {
       final kiwix = ref.read(kiwixOpdsServiceProvider);
-      final selectedLang = state.selectedLanguageCode;
-
-      final List<String> isoLanguages;
-      if (selectedLang != null && selectedLang != 'global') {
-        final langEnum = KasaLanguage.fromCode(selectedLang);
-        isoLanguages = [langEnum?.iso639_3 ?? selectedLang];
-      } else {
-        isoLanguages =
-            KasaLanguage.values.map((lang) => lang.iso639_3).toList();
+      if (!state.hasLiveLanguages) {
+        await loadAllKiwixLanguages();
       }
+
+      final selectedLang = state.selectedLanguageCode;
+      final List<String>? isoLanguages =
+          (selectedLang != null && selectedLang != 'global')
+              ? [selectedLang]
+              : null;
 
       final liveEntries = await kiwix.fetchEntries(
         iso639_3Languages: isoLanguages,
         query: state.searchQuery.trim().isEmpty ? null : state.searchQuery,
-        count: 50,
+        count: 60,
       );
 
       final nonZimBuiltIn = ref
@@ -192,7 +215,8 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     } catch (e) {
       state = state.copyWith(
         isFetchingKiwix: false,
-        kiwixError: 'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
+        kiwixError:
+            'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
       );
     }
   }

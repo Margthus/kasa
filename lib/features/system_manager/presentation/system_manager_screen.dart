@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/downloads/download_package.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_provider.dart';
+import '../data/kiwix_opds_service.dart';
 import '../domain/market_package.dart';
 import '../domain/package_download_state.dart';
 import 'system_manager_controller.dart';
@@ -102,7 +103,7 @@ class SystemManagerScreen extends ConsumerWidget {
               ),
             ),
           ),
-          // Dil filtreleri (Tüm Diller, Global + 6 Dil)
+          // Dil filtreleri (Tüm Diller, Global, TR, EN + Kiwix Tüm Diller Seçicisi)
           SliverToBoxAdapter(
             child: SizedBox(
               height: 46,
@@ -126,16 +127,41 @@ class SystemManagerScreen extends ConsumerWidget {
                       onSelected: (_) => controller.setLanguageFilter('global'),
                     ),
                   ),
-                  ...KasaLanguage.values.map(
-                    (lang) => Padding(
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: const Text('TUR • Türkçe'),
+                      selected: state.selectedLanguageCode == 'tur',
+                      onSelected: (_) => controller.setLanguageFilter('tur'),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: const Text('ENG • English'),
+                      selected: state.selectedLanguageCode == 'eng',
+                      onSelected: (_) => controller.setLanguageFilter('eng'),
+                    ),
+                  ),
+                  if (state.selectedLanguageCode != null &&
+                      state.selectedLanguageCode != 'global' &&
+                      state.selectedLanguageCode != 'tur' &&
+                      state.selectedLanguageCode != 'eng')
+                    Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
-                        label: Text('${lang.shortCode} • ${lang.nativeName}'),
-                        selected: state.selectedLanguageCode == lang.code,
-                        onSelected: (_) =>
-                            controller.setLanguageFilter(lang.code),
+                        label: Text(state.selectedLanguageCode!.toUpperCase()),
+                        selected: true,
+                        onSelected: (_) => controller.setLanguageFilter(null),
                       ),
                     ),
+                  ActionChip(
+                    avatar: const Icon(Icons.translate_rounded, size: 16),
+                    label: Text(
+                      '${s.moreLanguages} (${state.availableLanguages.length})',
+                    ),
+                    onPressed: () =>
+                        _openKiwixLanguagePicker(context, state, controller, s),
                   ),
                 ],
               ),
@@ -240,6 +266,105 @@ class SystemManagerScreen extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openKiwixLanguagePicker(
+    BuildContext context,
+    SystemManagerState initialState,
+    SystemManagerController controller,
+    AppStrings s,
+  ) async {
+    controller.loadAllKiwixLanguages();
+    var query = '';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final langs = initialState.availableLanguages.where((lang) {
+              if (query.trim().isEmpty) return true;
+              final q = query.trim().toLowerCase();
+              return lang.name.toLowerCase().contains(q) ||
+                  lang.iso639_3.toLowerCase().contains(q);
+            }).toList();
+
+            return SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.moreLanguages,
+                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      onChanged: (v) => setSheetState(() => query = v),
+                      decoration: InputDecoration(
+                        hintText: s.searchLanguageHint,
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: langs.length,
+                      itemBuilder: (ctx, index) {
+                        final KiwixLanguageOption lang = langs[index];
+                        final selected =
+                            initialState.selectedLanguageCode == lang.iso639_3;
+                        return ListTile(
+                          title: Text(lang.name),
+                          subtitle: Text(
+                            lang.entryCount > 0
+                                ? '${lang.iso639_3.toUpperCase()} • ${lang.entryCount} ZIM'
+                                : lang.iso639_3.toUpperCase(),
+                          ),
+                          trailing: selected
+                              ? Icon(
+                                  Icons.check_rounded,
+                                  color: Theme.of(ctx).colorScheme.primary,
+                                )
+                              : null,
+                          onTap: () {
+                            controller.setLanguageFilter(lang.iso639_3);
+                            Navigator.of(ctx).pop();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

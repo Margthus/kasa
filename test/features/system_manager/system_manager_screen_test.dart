@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
-      'Paket Marketi filters by category, language, and includes Mini & Maxi Wikipedia',
+      'Paket Marketi filters by category, ISO 639-3 language, and includes Mini & Maxi Wikipedia',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 1920);
     tester.view.devicePixelRatio = 1.0;
@@ -37,8 +37,8 @@ void main() {
     expect(find.text('Vikipedi Türkçe (Mini)'), findsOneWidget);
     expect(find.text('Vikipedi Türkçe (Tam • Resimli / Maxi)'), findsOneWidget);
 
-    // İngilizce dil filtresine geç
-    await tester.tap(find.widgetWithText(ChoiceChip, 'EN • English'));
+    // İngilizce dil filtresine geç (ISO 639-3: ENG)
+    await tester.tap(find.widgetWithText(ChoiceChip, 'ENG • English'));
     await tester.pumpAndSettle();
 
     expect(find.text('Wikipedia English (Mini)'), findsOneWidget);
@@ -72,6 +72,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ayarlar'), findsOneWidget);
+    expect(find.text('Türkçe'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Español'), findsNothing);
 
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();

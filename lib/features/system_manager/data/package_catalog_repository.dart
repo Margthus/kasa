@@ -96,7 +96,7 @@ class PackageCatalogRepository {
         description:
             'Tüm Türkçe Vikipedi maddelerinin giriş özetleri. Düşük depolama alanı kaplar.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'tr',
+        languageCode: 'tur',
         version: '2026-10',
         sizeBytes: 420 * mb,
         sha256: '',
@@ -111,7 +111,7 @@ class PackageCatalogRepository {
         description:
             'Tüm Türkçe Vikipedi maddeleri, tam metinler ve görselleriyle eksiksiz çevrimdışı arşiv.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'tr',
+        languageCode: 'tur',
         version: '2026-10',
         sizeBytes: 7 * gb,
         sha256: '',
@@ -128,7 +128,7 @@ class PackageCatalogRepository {
         description:
             'Lead sections of all English Wikipedia articles in a compact offline ZIM archive.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'en',
+        languageCode: 'eng',
         version: '2026-10',
         sizeBytes: 12 * gb,
         sha256: '',
@@ -143,7 +143,7 @@ class PackageCatalogRepository {
         description:
             'Complete English Wikipedia with full articles and illustrations for deep offline reference.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'en',
+        languageCode: 'eng',
         version: '2026-10',
         sizeBytes: 105 * gb,
         sha256: '',
@@ -160,7 +160,7 @@ class PackageCatalogRepository {
         description:
             'Resúmenes de todos los artículos de Wikipedia en español con bajo uso de espacio.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'es',
+        languageCode: 'spa',
         version: '2026-10',
         sizeBytes: 2 * gb,
         sha256: '',
@@ -175,7 +175,7 @@ class PackageCatalogRepository {
         description:
             'Wikipedia completa en español con textos íntegros e imágenes sin conexión.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'es',
+        languageCode: 'spa',
         version: '2026-10',
         sizeBytes: 24 * gb,
         sha256: '',
@@ -192,7 +192,7 @@ class PackageCatalogRepository {
         description:
             'Introductions de tous les articles Wikipédia en français, format léger hors-ligne.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'fr',
+        languageCode: 'fra',
         version: '2026-10',
         sizeBytes: 3 * gb,
         sha256: '',
@@ -207,7 +207,7 @@ class PackageCatalogRepository {
         description:
             'Wikipédia française complète avec tous les articles et images hors-ligne.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'fr',
+        languageCode: 'fra',
         version: '2026-10',
         sizeBytes: 36 * gb,
         sha256: '',
@@ -224,7 +224,7 @@ class PackageCatalogRepository {
         description:
             'ملخصات جميع مقالات ويكيبيديا العربية بحجم خفيف للعمل بدون إنترنت.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'ar',
+        languageCode: 'ara',
         version: '2026-10',
         sizeBytes: 1200 * mb,
         sha256: '',
@@ -239,7 +239,7 @@ class PackageCatalogRepository {
         description:
             'موسوعة ويكيبيديا العربية الكاملة مع النصوص والصور بدون اتصال.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'ar',
+        languageCode: 'ara',
         version: '2026-10',
         sizeBytes: 15 * gb,
         sha256: '',
@@ -255,7 +255,7 @@ class PackageCatalogRepository {
         name: '维基百科 中文 (Mini)',
         description: '中文维基百科全站词条摘要，占用空间小，适合快速离线查询。',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'zh',
+        languageCode: 'zho',
         version: '2026-10',
         sizeBytes: 1800 * mb,
         sha256: '',
@@ -269,7 +269,7 @@ class PackageCatalogRepository {
         name: '维基百科 中文 (完整图文版 / Maxi)',
         description: '包含完整正文与插图的中文维基百科离线完整版。',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'zh',
+        languageCode: 'zho',
         version: '2026-10',
         sizeBytes: 22 * gb,
         sha256: '',
@@ -286,7 +286,7 @@ class PackageCatalogRepository {
         description:
             'Offline illustrated medical reference covering diseases, trauma, and pharmacology.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'en',
+        languageCode: 'eng',
         version: '2026-09',
         sizeBytes: 1850 * mb,
         sha256: '',
@@ -301,7 +301,7 @@ class PackageCatalogRepository {
         description:
             'İnternet olmadan temel sağlık, hastalıklar, ilaçlar ve acil tıp referans arşivi.',
         type: KasaPackageType.knowledgeZim,
-        languageCode: 'tr',
+        languageCode: 'tur',
         version: '2026-09',
         sizeBytes: 290 * mb,
         sha256: '',
@@ -361,7 +361,7 @@ class PackageCatalogRepository {
         description:
             'OpenStreetMap tabanlı tüm Türkiye yol, yerleşim ve arazi vektör harita paketi.',
         type: KasaPackageType.offlineMap,
-        languageCode: 'tr',
+        languageCode: 'tur',
         version: '2026.12',
         sizeBytes: 780 * mb,
         sha256: '',
@@ -375,7 +375,7 @@ class PackageCatalogRepository {
         description:
             'Offline vector map for the Middle East & Arabian Peninsula.',
         type: KasaPackageType.offlineMap,
-        languageCode: 'ar',
+        languageCode: 'ara',
         version: '2026.12',
         sizeBytes: 1900 * mb,
         sha256: '',
@@ -389,7 +389,7 @@ class PackageCatalogRepository {
         name: 'East Asia Vector Map',
         description: 'Offline OSM vector map covering East Asia regions.',
         type: KasaPackageType.offlineMap,
-        languageCode: 'zh',
+        languageCode: 'zho',
         version: '2026.12',
         sizeBytes: 8 * gb,
         sha256: '',
@@ -405,7 +405,7 @@ class PackageCatalogRepository {
         description:
             'Deprem, ilk yardım, su arıtma, barınma ve acil haberleşme rehberleri.',
         type: KasaPackageType.survivalPack,
-        languageCode: 'tr',
+        languageCode: 'tur',
         version: '1.0.0',
         sizeBytes: 14 * mb,
         sha256: '',
@@ -419,7 +419,7 @@ class PackageCatalogRepository {
         description:
             'Verified emergency guides for trauma first aid, water purification, shelter, and comms.',
         type: KasaPackageType.survivalPack,
-        languageCode: 'en',
+        languageCode: 'eng',
         version: '1.0.0',
         sizeBytes: 16 * mb,
         sha256: '',
@@ -433,7 +433,7 @@ class PackageCatalogRepository {
         description:
             'Primeros auxilios, purificación de agua, refugio y comunicaciones de emergencia.',
         type: KasaPackageType.survivalPack,
-        languageCode: 'es',
+        languageCode: 'spa',
         version: '1.0.0',
         sizeBytes: 15 * mb,
         sha256: '',
@@ -447,7 +447,7 @@ class PackageCatalogRepository {
         description:
             'Premiers secours, purification de l’eau, abri et radiocommunications d’urgence.',
         type: KasaPackageType.survivalPack,
-        languageCode: 'fr',
+        languageCode: 'fra',
         version: '1.0.0',
         sizeBytes: 15 * mb,
         sha256: '',
@@ -461,7 +461,7 @@ class PackageCatalogRepository {
         description:
             'إرشادات الطوارئ للإسعافات الأولية وتنقية المياه والمأوى والاتصالات.',
         type: KasaPackageType.survivalPack,
-        languageCode: 'ar',
+        languageCode: 'ara',
         version: '1.0.0',
         sizeBytes: 15 * mb,
         sha256: '',
@@ -474,7 +474,7 @@ class PackageCatalogRepository {
         name: '基础应急生存与急救指南包 (ZH)',
         description: '涵盖外伤急救、净水、庇护所搭建与应急通信的离线指南。',
         type: KasaPackageType.survivalPack,
-        languageCode: 'zh',
+        languageCode: 'zho',
         version: '1.0.0',
         sizeBytes: 15 * mb,
         sha256: '',
