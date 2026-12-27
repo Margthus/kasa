@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/locale_provider.dart';
 import '../../../core/services/device_status_service.dart';
 import '../../../core/theme/kasa_theme.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -25,58 +26,59 @@ class _ModuleCardData {
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  static const _modules = [
-    _ModuleCardData(
-      title: 'Local AI',
-      subtitle: 'Çevrimdışı GGUF asistan',
-      route: '/assistant',
-      icon: Icons.memory_rounded,
-      phase: 'Faz 5',
-    ),
-    _ModuleCardData(
-      title: 'Knowledge Base',
-      subtitle: 'Kiwix / ZIM ve PDF arşivi',
-      route: '/knowledge',
-      icon: Icons.menu_book_rounded,
-      phase: 'Faz 3',
-    ),
-    _ModuleCardData(
-      title: 'Offline Maps',
-      subtitle: 'Vektör harita ve GPS',
-      route: '/maps',
-      icon: Icons.map_rounded,
-      phase: 'Faz 4',
-    ),
-    _ModuleCardData(
-      title: 'Survival Library',
-      subtitle: 'Acil durum rehberleri',
-      route: '/survival',
-      icon: Icons.health_and_safety_rounded,
-      phase: 'Faz 2',
-    ),
-    _ModuleCardData(
-      title: 'Personal Vault',
-      subtitle: 'Şifreli notlar ve belgeler',
-      route: '/vault',
-      icon: Icons.lock_rounded,
-      phase: 'Faz 2',
-    ),
-    _ModuleCardData(
-      title: 'System Manager',
-      subtitle: 'Paket Marketi ve depolama',
-      route: '/system-manager',
-      icon: Icons.storefront_rounded,
-      phase: 'Faz 1',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final deviceStatus = ref.watch(deviceStatusProvider);
     final themeMode = ref.watch(kasaThemeModeProvider);
+    final s = ref.watch(appStringsProvider);
     final isEmergency = themeMode == KasaThemeMode.emergencyOled;
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+
+    final modules = [
+      _ModuleCardData(
+        title: 'Local AI',
+        subtitle: s.subAi,
+        route: '/assistant',
+        icon: Icons.memory_rounded,
+        phase: 'Faz 5',
+      ),
+      _ModuleCardData(
+        title: 'Knowledge Base',
+        subtitle: s.subKnowledge,
+        route: '/knowledge',
+        icon: Icons.menu_book_rounded,
+        phase: 'Faz 3',
+      ),
+      _ModuleCardData(
+        title: 'Offline Maps',
+        subtitle: s.subMaps,
+        route: '/maps',
+        icon: Icons.map_rounded,
+        phase: 'Faz 4',
+      ),
+      _ModuleCardData(
+        title: 'Survival Library',
+        subtitle: s.subSurvival,
+        route: '/survival',
+        icon: Icons.health_and_safety_rounded,
+        phase: 'Faz 2',
+      ),
+      _ModuleCardData(
+        title: 'Personal Vault',
+        subtitle: s.subVault,
+        route: '/vault',
+        icon: Icons.lock_rounded,
+        phase: 'Faz 2',
+      ),
+      _ModuleCardData(
+        title: 'System Manager',
+        subtitle: s.subMarket,
+        route: '/system-manager',
+        icon: Icons.storefront_rounded,
+        phase: 'Faz 1',
+      ),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -86,7 +88,7 @@ class DashboardScreen extends ConsumerWidget {
         ),
         actions: [
           IconButton(
-            tooltip: isEmergency ? 'Standart Koyu Moda Dön' : 'Acil Durum OLED Modu',
+            tooltip: isEmergency ? s.themeDarkLabel : s.themeOledLabel,
             icon: Icon(
               isEmergency ? Icons.bolt_rounded : Icons.bolt_outlined,
               color: isEmergency ? colorScheme.primary : null,
@@ -96,7 +98,7 @@ class DashboardScreen extends ConsumerWidget {
             },
           ),
           IconButton(
-            tooltip: 'Ayarlar',
+            tooltip: s.settingsTitle,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => context.push('/settings'),
           ),
@@ -124,15 +126,15 @@ class DashboardScreen extends ConsumerWidget {
                           children: [
                             Text(
                               deviceStatus.offlineReady
-                                  ? 'Çevrimdışı Çekirdek Hazır'
-                                  : 'Hazırlanıyor',
+                                  ? s.offlineReadyTitle
+                                  : '...',
                               style: textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'SQLCipher + FTS5 çekirdeği aktif • 6 ana sistem bağlı',
+                              s.offlineReadySubtitle,
                               style: textTheme.bodySmall,
                             ),
                           ],
@@ -149,7 +151,7 @@ class DashboardScreen extends ConsumerWidget {
             sliver: SliverGrid(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final item = _modules[index];
+                  final item = modules[index];
                   return Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -173,7 +175,8 @@ class DashboardScreen extends ConsumerWidget {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: colorScheme.primary.withValues(alpha: 0.14),
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Text(
@@ -206,7 +209,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   );
                 },
-                childCount: _modules.length,
+                childCount: modules.length,
               ),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
