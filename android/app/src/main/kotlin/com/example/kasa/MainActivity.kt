@@ -40,12 +40,14 @@ class MainActivity : FlutterFragmentActivity() {
                             ?: return@setMethodCallHandler result.error("ARG", "Missing torrentPath", null)
                         val saveDir = call.argument<String>("saveDir")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing saveDir", null)
+                        val urlSeeds = call.argument<List<String>>("urlSeeds") ?: emptyList()
 
                         TorrentForegroundService.ensureRunning(applicationContext)
                         val meta = TorrentForegroundService.engine.startTorrent(
                             id,
                             torrentPath,
-                            saveDir
+                            saveDir,
+                            urlSeeds
                         )
                         result.success(meta)
                     }

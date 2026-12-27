@@ -414,6 +414,21 @@ class SystemManagerController extends Notifier<SystemManagerState> {
           saveDir: targetDir,
         );
         if (torrentFile != null) {
+          // .meta4 içindeki doğrudan hızlı mirror'ları (redirect olmadan) WebSeed olarak ekle.
+          var directUrlSeeds = <String>[];
+          try {
+            final meta4Uri = pkg.downloadUrl.endsWith('.meta4')
+                ? parsedUri
+                : Uri.parse('${pkg.downloadUrl}.meta4');
+            final resolved = await ref
+                .read(kiwixOpdsServiceProvider)
+                .resolveMetalink(meta4Uri);
+            directUrlSeeds =
+                resolved.mirrorUrls.map((u) => u.toString()).toList();
+          } catch (_) {
+            // Metalink alınamazsa .torrent içindeki varsayılan WebSeed'ler kullanılır.
+          }
+
           _updatePackageState(
             pkg.id,
             state.stateFor(pkg).copyWith(
@@ -426,6 +441,7 @@ class SystemManagerController extends Notifier<SystemManagerState> {
             id: pkg.id,
             torrentFile: torrentFile,
             saveDir: targetDir,
+            urlSeeds: directUrlSeeds,
           );
           return;
         }

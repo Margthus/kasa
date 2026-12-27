@@ -110,11 +110,13 @@ class TorrentDownloadService {
     required String id,
     required File torrentFile,
     required Directory saveDir,
+    List<String> urlSeeds = const [],
   }) async {
     await _methodChannel.invokeMethod<dynamic>('startTorrent', {
       'id': id,
       'torrentPath': torrentFile.path,
       'saveDir': saveDir.path,
+      'urlSeeds': urlSeeds,
     });
   }
 

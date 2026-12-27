@@ -68,11 +68,21 @@ class TorrentEngineManager(
             setInteger(settings_pack.int_types.max_out_request_queue.swigValue(), 500)
             setInteger(settings_pack.int_types.aio_threads.swigValue(), 4)
             setInteger(settings_pack.int_types.max_http_recv_buffer_size.swigValue(), 4 * 1024 * 1024)
+            setInteger(settings_pack.int_types.urlseed_wait_retry.swigValue(), 5)
+            setInteger(settings_pack.int_types.urlseed_pipeline_size.swigValue(), 10)
+            setInteger(settings_pack.int_types.urlseed_max_request_bytes.swigValue(), 4 * 1024 * 1024)
             setBoolean(settings_pack.bool_types.rate_limit_ip_overhead.swigValue(), false)
+            setBoolean(settings_pack.bool_types.ssrf_mitigation.swigValue(), false)
+            setBoolean(settings_pack.bool_types.allow_multiple_connections_per_ip.swigValue(), true)
+            setBoolean(settings_pack.bool_types.validate_https_trackers.swigValue(), false)
             setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
+            setString(
+                settings_pack.string_types.user_agent.swigValue(),
+                "qBittorrent/4.6.5"
+            )
             setString(
                 settings_pack.string_types.dht_bootstrap_nodes.swigValue(),
                 "router.bittorrent.com:6881,dht.transmissionbt.com:6881,router.utorrent.com:6881,dht.aelitis.com:6881"
@@ -87,7 +97,12 @@ class TorrentEngineManager(
         }
     }
 
-    fun startTorrent(id: String, torrentFilePath: String, saveDirPath: String): Map<String, Any> {
+    fun startTorrent(
+        id: String,
+        torrentFilePath: String,
+        saveDirPath: String,
+        extraUrlSeeds: List<String> = emptyList()
+    ): Map<String, Any> {
         ensureStarted()
 
         val torrentFile = File(torrentFilePath)
@@ -105,11 +120,15 @@ class TorrentEngineManager(
         if (existingHandle != null && existingHandle.isValid) {
             existingHandle.resume()
         } else {
-            // Büyük ZIM dosyalarında ön-tahsis kilitlenmesini önlemek için SPARSE depolama modu.
+            // Büyük ZIM dosyalarında ön-tahsis kilitlenmesini önlemek için SPARSE depolama modu
+            // ve .meta4'ten çözümlenen doğrudan hızlı mirror WebSeed'lerinin eklenmesi.
             val addParams = AddTorrentParams().apply {
                 setTorrentInfo(info)
                 setSavePath(saveDir.absolutePath)
                 setStorageMode(StorageMode.STORAGE_MODE_SPARSE)
+                if (extraUrlSeeds.isNotEmpty()) {
+                    setUrlSeeds(extraUrlSeeds)
+                }
             }
             session.swig().async_add_torrent(addParams.swig())
         }
