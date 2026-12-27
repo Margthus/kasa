@@ -8,6 +8,7 @@ import '../../../core/database/database_provider.dart';
 import '../../../core/downloads/download_package.dart';
 import '../data/installed_packages_repository.dart';
 import '../data/kiwix_opds_service.dart';
+import '../data/maplibre_region_downloader.dart';
 import '../data/package_catalog_repository.dart';
 import '../data/resumable_download_service.dart';
 import '../data/torrent_download_service.dart';
@@ -24,6 +25,14 @@ final kiwixOpdsServiceProvider = Provider<KiwixOpdsService>(
 
 final torrentDownloadServiceProvider = Provider<TorrentDownloadService>(
   (ref) => TorrentDownloadService(),
+);
+
+final mapLibreRegionDownloaderProvider = Provider<MapLibreRegionDownloader>(
+  (ref) {
+    final svc = MapLibreRegionDownloader();
+    ref.onDispose(svc.dispose);
+    return svc;
+  },
 );
 
 final installedPackagesRepositoryProvider =
@@ -325,8 +334,10 @@ class SystemManagerController extends Notifier<SystemManagerState> {
           Map<String, PackageDownloadState>.from(state.downloads);
 
       for (final row in installedRows) {
-        final exists =
-            row.localPath != null && await File(row.localPath!).exists();
+        final isMapRegion =
+            row.localPath != null && row.localPath!.startsWith('maplibre-region:');
+        final exists = isMapRegion ||
+            (row.localPath != null && await File(row.localPath!).exists());
         if (exists) {
           updatedDownloads[row.id] = PackageDownloadState(
             packageId: row.id,
@@ -402,8 +413,62 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       ),
     );
 
-    // Android'de Kiwix ZIM paketleri için önce resmi `.zim.torrent` + `libtorrent4j` dene.
     final parsedUri = Uri.parse(pkg.downloadUrl);
+
+    // MapLibre çevrimdışı harita bölgesi (`kasa-map://bounds?...`)
+    if (parsedUri.scheme == 'kasa-map') {
+      final mapDownloader = ref.read(mapLibreRegionDownloaderProvider);
+      try {
+        final result = await mapDownloader.downloadRegion(
+          packageId: pkg.id,
+          packageName: pkg.name,
+          regionUri: parsedUri,
+          onProgress: (downloadedBytes, progress) {
+            final estimatedTotal = progress > 0.02
+                ? (downloadedBytes / progress).round()
+                : pkg.sizeBytes;
+            _updatePackageState(
+              pkg.id,
+              state.stateFor(pkg).copyWith(
+                    status: PackageInstallStatus.downloading,
+                    downloadedBytes: downloadedBytes,
+                    totalBytes: estimatedTotal > 0 ? estimatedTotal : pkg.sizeBytes,
+                    clearError: true,
+                  ),
+            );
+          },
+        );
+
+        final regionMarker = 'maplibre-region:${result.regionId}';
+        await repo.markInstalled(
+          package: pkg,
+          localPath: regionMarker,
+          actualSizeBytes: result.completedBytes,
+        );
+        _updatePackageState(
+          pkg.id,
+          PackageDownloadState(
+            packageId: pkg.id,
+            status: PackageInstallStatus.installed,
+            downloadedBytes: result.completedBytes,
+            totalBytes: result.completedBytes,
+            localPath: regionMarker,
+          ),
+        );
+        await refreshInstalledAndStorage();
+      } catch (e) {
+        _updatePackageState(
+          pkg.id,
+          state.stateFor(pkg).copyWith(
+                status: PackageInstallStatus.failed,
+                errorMessage: e.toString(),
+              ),
+        );
+      }
+      return;
+    }
+
+    // Android'de Kiwix ZIM paketleri için önce resmi `.zim.torrent` + `libtorrent4j` dene.
     if (torrentService.isSupported &&
         pkg.type == KasaPackageType.knowledgeZim &&
         parsedUri.host.contains('kiwix.org')) {
@@ -561,6 +626,19 @@ class SystemManagerController extends Notifier<SystemManagerState> {
   }
 
   Future<void> cancelDownload(MarketPackage pkg) async {
+    if (pkg.downloadUrl.startsWith('kasa-map://')) {
+      await ref.read(mapLibreRegionDownloaderProvider).cancel(pkg.id);
+      _updatePackageState(
+        pkg.id,
+        PackageDownloadState(
+          packageId: pkg.id,
+          status: PackageInstallStatus.available,
+          totalBytes: pkg.sizeBytes,
+        ),
+      );
+      return;
+    }
+
     final dl = state.downloads[pkg.id];
     if (dl?.isTorrent == true) {
       await ref.read(torrentDownloadServiceProvider).cancelTorrent(pkg.id);
@@ -588,6 +666,15 @@ class SystemManagerController extends Notifier<SystemManagerState> {
   Future<void> deletePackage(MarketPackage pkg) async {
     final repo = await _getInstalledRepo();
     if (repo == null) return;
+
+    final localPath = state.downloads[pkg.id]?.localPath;
+    if (localPath != null && localPath.startsWith('maplibre-region:')) {
+      final regionId =
+          int.tryParse(localPath.substring('maplibre-region:'.length));
+      if (regionId != null) {
+        await ref.read(mapLibreRegionDownloaderProvider).deleteRegion(regionId);
+      }
+    }
 
     await repo.removeInstalled(pkg.id);
     _updatePackageState(

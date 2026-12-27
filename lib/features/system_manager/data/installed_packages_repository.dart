@@ -75,7 +75,9 @@ class InstalledPackagesRepository {
       );
 
       var size = row.sizeBytes;
-      if (row.localPath != null) {
+      if (row.localPath != null && row.localPath!.startsWith('maplibre-region:')) {
+        validCount++;
+      } else if (row.localPath != null) {
         final file = File(row.localPath!);
         if (await file.exists()) {
           size = await file.length();
