@@ -5,7 +5,9 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/downloads/download_package.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../data/installed_packages_repository.dart';
+import '../data/kiwix_opds_service.dart';
 import '../data/package_catalog_repository.dart';
 import '../data/resumable_download_service.dart';
 import '../domain/market_package.dart';
@@ -13,6 +15,10 @@ import '../domain/package_download_state.dart';
 
 final packageCatalogRepositoryProvider = Provider<PackageCatalogRepository>(
   (ref) => PackageCatalogRepository(),
+);
+
+final kiwixOpdsServiceProvider = Provider<KiwixOpdsService>(
+  (ref) => KiwixOpdsService(),
 );
 
 final installedPackagesRepositoryProvider =
@@ -43,6 +49,9 @@ class SystemManagerState {
     this.downloads = const {},
     this.storageSummary = StorageSummary.empty,
     this.isSyncing = false,
+    this.isFetchingKiwix = false,
+    this.kiwixLiveCount = 0,
+    this.kiwixError,
   });
 
   final List<MarketPackage> catalog;
@@ -52,6 +61,9 @@ class SystemManagerState {
   final Map<String, PackageDownloadState> downloads;
   final StorageSummary storageSummary;
   final bool isSyncing;
+  final bool isFetchingKiwix;
+  final int kiwixLiveCount;
+  final String? kiwixError;
 
   List<MarketPackage> get filteredCatalog {
     final query = searchQuery.trim().toLowerCase();
@@ -89,6 +101,10 @@ class SystemManagerState {
     Map<String, PackageDownloadState>? downloads,
     StorageSummary? storageSummary,
     bool? isSyncing,
+    bool? isFetchingKiwix,
+    int? kiwixLiveCount,
+    String? kiwixError,
+    bool clearKiwixError = false,
   }) {
     return SystemManagerState(
       catalog: catalog ?? this.catalog,
@@ -101,6 +117,9 @@ class SystemManagerState {
       downloads: downloads ?? this.downloads,
       storageSummary: storageSummary ?? this.storageSummary,
       isSyncing: isSyncing ?? this.isSyncing,
+      isFetchingKiwix: isFetchingKiwix ?? this.isFetchingKiwix,
+      kiwixLiveCount: kiwixLiveCount ?? this.kiwixLiveCount,
+      kiwixError: clearKiwixError ? null : (kiwixError ?? this.kiwixError),
     );
   }
 }
@@ -132,6 +151,50 @@ class SystemManagerController extends Notifier<SystemManagerState> {
 
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
+  }
+
+  /// Resmi Kiwix OPDS v2 API'sinden (`library.kiwix.org/catalog/v2/entries`)
+  /// seçili dil(ler) ve arama sorgusu için canlı ZIM arşivlerini çeker.
+  Future<void> syncKiwixCatalog() async {
+    state = state.copyWith(isFetchingKiwix: true, clearKiwixError: true);
+
+    try {
+      final kiwix = ref.read(kiwixOpdsServiceProvider);
+      final selectedLang = state.selectedLanguageCode;
+
+      final List<String> isoLanguages;
+      if (selectedLang != null && selectedLang != 'global') {
+        final langEnum = KasaLanguage.fromCode(selectedLang);
+        isoLanguages = [langEnum?.iso639_3 ?? selectedLang];
+      } else {
+        isoLanguages =
+            KasaLanguage.values.map((lang) => lang.iso639_3).toList();
+      }
+
+      final liveEntries = await kiwix.fetchEntries(
+        iso639_3Languages: isoLanguages,
+        query: state.searchQuery.trim().isEmpty ? null : state.searchQuery,
+        count: 50,
+      );
+
+      final nonZimBuiltIn = ref
+          .read(packageCatalogRepositoryProvider)
+          .getBuiltInCatalog()
+          .where((pkg) => pkg.type != KasaPackageType.knowledgeZim)
+          .toList();
+
+      state = state.copyWith(
+        catalog: [...nonZimBuiltIn, ...liveEntries],
+        kiwixLiveCount: liveEntries.length,
+        isFetchingKiwix: false,
+      );
+      await refreshInstalledAndStorage();
+    } catch (e) {
+      state = state.copyWith(
+        isFetchingKiwix: false,
+        kiwixError: 'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
+      );
+    }
   }
 
   Future<void> refreshInstalledAndStorage() async {
@@ -211,11 +274,24 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     );
 
     try {
+      var targetUri = Uri.parse(pkg.downloadUrl);
+      var expectedSha256 = pkg.sha256;
+
+      // Kiwix `.meta4` Metalink dosyasıysa doğrudan ayna URL'sini ve resmi SHA-256'yı çöz.
+      if (pkg.downloadUrl.endsWith('.meta4')) {
+        final resolved =
+            await ref.read(kiwixOpdsServiceProvider).resolveMetalink(targetUri);
+        targetUri = resolved.directUrl;
+        if (resolved.sha256.isNotEmpty) {
+          expectedSha256 = resolved.sha256;
+        }
+      }
+
       final downloadedFile = await downloader.downloadWithResume(
         id: pkg.id,
-        url: Uri.parse(pkg.downloadUrl),
+        url: targetUri,
         destinationFile: destination,
-        expectedSha256: pkg.sha256,
+        expectedSha256: expectedSha256,
         onProgress: (downloaded, total) {
           _updatePackageState(
             pkg.id,

@@ -141,6 +141,72 @@ class SystemManagerScreen extends ConsumerWidget {
               ),
             ),
           ),
+          // Kiwix OPDS Canlı Katalog Çubuğu
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.public_rounded,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              state.kiwixLiveCount > 0
+                                  ? 'Kiwix OPDS • ${state.kiwixLiveCount} canlı arşiv yüklendi'
+                                  : 'Kiwix OPDS v2 Canlı Kataloğu',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            if (state.kiwixError != null)
+                              Text(
+                                state.kiwixError!,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                    ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: state.isFetchingKiwix
+                            ? null
+                            : () => controller.syncKiwixCatalog(),
+                        icon: state.isFetchingKiwix
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.cloud_download_outlined, size: 16),
+                        label: const Text('Kiwix Çek'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           if (filtered.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,

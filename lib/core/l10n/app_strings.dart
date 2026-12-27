@@ -1,22 +1,61 @@
 import 'package:material_ui/material_ui.dart';
 
 /// KASA'nın desteklediği 6 arayüz dili (en yaygın 5 global dil + Türkçe).
+/// `iso639_3` alanı Kiwix OPDS v2 katalog API'si (`lang=tur,eng,...`) ile birebir eşleşir.
 enum KasaLanguage {
-  tr(code: 'tr', nativeName: 'Türkçe', shortCode: 'TR', isRtl: false),
-  en(code: 'en', nativeName: 'English', shortCode: 'EN', isRtl: false),
-  es(code: 'es', nativeName: 'Español', shortCode: 'ES', isRtl: false),
-  fr(code: 'fr', nativeName: 'Français', shortCode: 'FR', isRtl: false),
-  ar(code: 'ar', nativeName: 'العربية', shortCode: 'AR', isRtl: true),
-  zh(code: 'zh', nativeName: '中文', shortCode: 'ZH', isRtl: false);
+  tr(
+    code: 'tr',
+    iso639_3: 'tur',
+    nativeName: 'Türkçe',
+    shortCode: 'TR',
+    isRtl: false,
+  ),
+  en(
+    code: 'en',
+    iso639_3: 'eng',
+    nativeName: 'English',
+    shortCode: 'EN',
+    isRtl: false,
+  ),
+  es(
+    code: 'es',
+    iso639_3: 'spa',
+    nativeName: 'Español',
+    shortCode: 'ES',
+    isRtl: false,
+  ),
+  fr(
+    code: 'fr',
+    iso639_3: 'fra',
+    nativeName: 'Français',
+    shortCode: 'FR',
+    isRtl: false,
+  ),
+  ar(
+    code: 'ar',
+    iso639_3: 'ara',
+    nativeName: 'العربية',
+    shortCode: 'AR',
+    isRtl: true,
+  ),
+  zh(
+    code: 'zh',
+    iso639_3: 'zho',
+    nativeName: '中文',
+    shortCode: 'ZH',
+    isRtl: false,
+  );
 
   const KasaLanguage({
     required this.code,
+    required this.iso639_3,
     required this.nativeName,
     required this.shortCode,
     required this.isRtl,
   });
 
   final String code;
+  final String iso639_3;
   final String nativeName;
   final String shortCode;
   final bool isRtl;
@@ -24,6 +63,26 @@ enum KasaLanguage {
   Locale get locale => Locale(code);
   TextDirection get textDirection =>
       isRtl ? TextDirection.rtl : TextDirection.ltr;
+
+  static KasaLanguage? fromIso639_3(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    for (final lang in KasaLanguage.values) {
+      if (lang.iso639_3 == normalized || lang.code == normalized) {
+        return lang;
+      }
+    }
+    return null;
+  }
+
+  static KasaLanguage? fromCode(String raw) {
+    final normalized = raw.trim().toLowerCase();
+    for (final lang in KasaLanguage.values) {
+      if (lang.code == normalized) {
+        return lang;
+      }
+    }
+    return null;
+  }
 }
 
 class AppStrings {
