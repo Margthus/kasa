@@ -39,6 +39,16 @@ class SurvivalGuides extends Table {
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+class MapWaypoints extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get category => text().withDefault(const Constant('Genel'))();
+  RealColumn get latitude => real()();
+  RealColumn get longitude => real()();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// FTS5 arama sonucu modeli.
 class FtsSearchResult {
   const FtsSearchResult({
@@ -54,7 +64,7 @@ class FtsSearchResult {
   final String snippet;
 }
 
-@DriftDatabase(tables: [InstalledPackages, VaultNotes, SurvivalGuides])
+@DriftDatabase(tables: [InstalledPackages, VaultNotes, SurvivalGuides, MapWaypoints])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -84,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,6 +109,11 @@ class AppDatabase extends _$AppDatabase {
               tokenize = 'unicode61'
             );
           ''');
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(mapWaypoints);
+          }
         },
       );
 

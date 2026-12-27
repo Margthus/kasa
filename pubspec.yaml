@@ -50,6 +50,8 @@ dependencies:
   pdfrx: ^3.9.1
   file_picker: ^13.6.3
   webview_flutter: ^4.14.1
+  maplibre: ^0.5.0
+  geolocator: ^14.0.1
 
 dev_dependencies:
   flutter_test:
