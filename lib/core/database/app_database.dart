@@ -1,0 +1,159 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+
+part 'app_database.g.dart';
+
+class InstalledPackages extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get packageType => text()();
+  TextColumn get version => text()();
+  IntColumn get sizeBytes => integer()();
+  TextColumn get sha256 => text()();
+  TextColumn get localPath => text().nullable()();
+  TextColumn get status => text().withDefault(const Constant('available'))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class VaultNotes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text()();
+  TextColumn get content => text()();
+  TextColumn get tags => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+class SurvivalGuides extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get slug => text().unique()();
+  TextColumn get category => text()();
+  TextColumn get title => text()();
+  TextColumn get bodyMarkdown => text()();
+  BoolColumn get isBundled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// FTS5 arama sonucu modeli.
+class FtsSearchResult {
+  const FtsSearchResult({
+    required this.sourceType,
+    required this.sourceId,
+    required this.title,
+    required this.snippet,
+  });
+
+  final String sourceType;
+  final String sourceId;
+  final String title;
+  final String snippet;
+}
+
+@DriftDatabase(tables: [InstalledPackages, VaultNotes, SurvivalGuides])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// Testler için bellek içi SQLite veritabanı.
+  factory AppDatabase.inMemory() {
+    return AppDatabase(NativeDatabase.memory());
+  }
+
+  /// Kalıcı yerel veritabanını arka plan Isolate üzerinde açar.
+  /// SQLiteMC / SQLCipher hook aktif edildiğinde `PRAGMA key` otomatik uygulanır.
+  factory AppDatabase.openEncrypted({
+    required File dbFile,
+    required String encryptionKey,
+  }) {
+    final executor = LazyDatabase(() async {
+      return NativeDatabase.createInBackground(
+        dbFile,
+        setup: (rawDb) {
+          final escapedKey = encryptionKey.replaceAll("'", "''");
+          rawDb.execute("PRAGMA key = '$escapedKey';");
+          rawDb.execute('PRAGMA foreign_keys = ON;');
+          rawDb.execute('PRAGMA journal_mode = WAL;');
+        },
+      );
+    });
+    return AppDatabase(executor);
+  }
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await customStatement('''
+            CREATE VIRTUAL TABLE IF NOT EXISTS kasa_search_fts USING fts5(
+              source_type UNINDEXED,
+              source_id UNINDEXED,
+              title,
+              body,
+              tokenize = 'unicode61'
+            );
+          ''');
+        },
+      );
+
+  /// FTS5 indeksine içerik ekler veya günceller.
+  Future<void> upsertSearchDocument({
+    required String sourceType,
+    required String sourceId,
+    required String title,
+    required String body,
+  }) async {
+    await customStatement(
+      'DELETE FROM kasa_search_fts WHERE source_type = ? AND source_id = ?',
+      [sourceType, sourceId],
+    );
+    await customStatement(
+      'INSERT INTO kasa_search_fts (source_type, source_id, title, body) VALUES (?, ?, ?, ?)',
+      [sourceType, sourceId, title, body],
+    );
+  }
+
+  /// SQLite FTS5 üzerinde tam metin araması yapar.
+  Future<List<FtsSearchResult>> searchFullText(
+    String query, {
+    int limit = 25,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+
+    final rows = await customSelect(
+      '''
+      SELECT
+        source_type,
+        source_id,
+        title,
+        snippet(kasa_search_fts, 3, '[', ']', '...', 12) AS snippet
+      FROM kasa_search_fts
+      WHERE kasa_search_fts MATCH ?
+      ORDER BY rank
+      LIMIT ?
+      ''',
+      variables: [
+        Variable.withString(trimmed),
+        Variable.withInt(limit),
+      ],
+    ).get();
+
+    return rows
+        .map(
+          (row) => FtsSearchResult(
+            sourceType: row.read<String>('source_type'),
+            sourceId: row.read<String>('source_id'),
+            title: row.read<String>('title'),
+            snippet: row.read<String>('snippet'),
+          ),
+        )
+        .toList();
+  }
+}
