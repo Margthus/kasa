@@ -113,7 +113,7 @@ class SystemManagerState {
         return false;
       }
       if (selectedLanguageCode != null &&
-          pkg.languageCode != selectedLanguageCode) {
+          !pkg.matchesLanguage(selectedLanguageCode!)) {
         return false;
       }
       return matchesQuery(pkg);
@@ -309,6 +309,9 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     } else {
       state = state.copyWith(selectedCategory: category);
     }
+    if (_syncedLanguageKeys.isEmpty && _inFlightLanguageKeys.isEmpty) {
+      unawaited(_autoSyncKiwixForKey(state.selectedLanguageCode ?? '__all__'));
+    }
   }
 
   void setLanguageFilter(String? languageCode) {
@@ -405,7 +408,6 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       ]);
 
       if (!ref.mounted) return;
-      _syncedLanguageKeys.add(syncKey);
 
       final worldMapEntries = shouldFetchWorldMaps && results.length > 3
           ? results[3]
@@ -422,16 +424,25 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       ];
 
       if (fetched.isEmpty) {
-        state = state.copyWith(isFetchingKiwix: false);
+        state = state.copyWith(
+          isFetchingKiwix: _inFlightLanguageKeys.length > 1,
+        );
         return;
       }
 
-      // Mevcut yerleşik katalog + yeni canlı Kiwix girdilerini tekilleştirerek birleştir.
+      _syncedLanguageKeys.add(syncKey);
+
+      // Mevcut katalog + yeni canlı girdileri tekilleştirerek birleştir.
+      // Belirli bir dil istendiyse çok dilli ZIM'lerin dil eşleşmesini güncelle.
       final byId = <String, MarketPackage>{
         for (final pkg in state.catalog) pkg.id: pkg,
       };
       for (final pkg in fetched) {
-        byId.putIfAbsent(pkg.id, () => pkg);
+        if (selectedLang != null && selectedLang != 'global') {
+          byId[pkg.id] = pkg;
+        } else {
+          byId.putIfAbsent(pkg.id, () => pkg);
+        }
       }
 
       state = state.copyWith(

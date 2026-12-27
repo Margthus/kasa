@@ -389,6 +389,7 @@ class KiwixOpdsService {
               : 'Kiwix offline ZIM archive ($fileName)',
           type: resolvedType,
           languageCode: rawLang.isEmpty ? 'global' : rawLang,
+          supportedLanguages: langList,
           version: version,
           sizeBytes: sizeBytes,
           sha256: '',

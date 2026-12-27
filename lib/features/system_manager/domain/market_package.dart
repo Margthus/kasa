@@ -16,6 +16,7 @@ class MarketPackage {
     required this.fileName,
     this.minRamGb,
     this.tags = const [],
+    this.supportedLanguages = const [],
     this.isMostStable = false,
   });
 
@@ -24,7 +25,7 @@ class MarketPackage {
   final String description;
   final KasaPackageType type;
 
-  /// `'global'`, `'tr'`, `'en'`, `'es'`, `'fr'`, `'ar'`, `'zh'`
+  /// `'global'`, `'tur'`, `'eng'`, `'deu'`, ...
   final String languageCode;
   final String version;
   final int sizeBytes;
@@ -33,7 +34,18 @@ class MarketPackage {
   final String fileName;
   final int? minRamGb;
   final List<String> tags;
+  final List<String> supportedLanguages;
   final bool isMostStable;
+
+  bool matchesLanguage(String code) {
+    if (languageCode == code) return true;
+    if (supportedLanguages.contains(code)) return true;
+    // Çok dilli (global) AI modelleri her dil filtresinde görünür kalır.
+    if (type == KasaPackageType.aiModel && languageCode == 'global') {
+      return true;
+    }
+    return false;
+  }
 
   factory MarketPackage.fromJson(Map<String, dynamic> json) {
     return MarketPackage(
