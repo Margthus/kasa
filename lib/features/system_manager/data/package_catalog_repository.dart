@@ -68,6 +68,22 @@ class PackageCatalogRepository {
         tags: ['GGUF', '1B', 'HuggingFace'],
       ),
       MarketPackage(
+        id: 'ai-gemma3-1b-q4',
+        name: 'Gemma 3 1B Instruct (Q4_K_M)',
+        description:
+            'Google Gemma 3 1B multilingual offline model — fast and accurate for 3 GB+ RAM devices.',
+        type: KasaPackageType.aiModel,
+        languageCode: 'global',
+        version: '3.0.0',
+        sizeBytes: 806058272,
+        sha256: '',
+        downloadUrl:
+            'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf',
+        fileName: 'gemma-3-1b-it-q4_k_m.gguf',
+        minRamGb: 3,
+        tags: ['GGUF', '1B', 'Gemma', 'Google'],
+      ),
+      MarketPackage(
         id: 'ai-qwen25-1.5b-q4',
         name: 'Qwen 2.5 1.5B Instruct (Q4_K_M)',
         description:
@@ -84,6 +100,22 @@ class PackageCatalogRepository {
         tags: ['GGUF', '1.5B', 'Türkçe Önerilen'],
       ),
       MarketPackage(
+        id: 'ai-gemma2-2b-q4',
+        name: 'Gemma 2 2B Instruct (Q4_K_M)',
+        description:
+            'Google Gemma 2 2B offline model with strong reasoning and clean responses for 4 GB+ RAM.',
+        type: KasaPackageType.aiModel,
+        languageCode: 'global',
+        version: '2.0.0',
+        sizeBytes: 1708582752,
+        sha256: '',
+        downloadUrl:
+            'https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf',
+        fileName: 'gemma-2-2b-it-q4_k_m.gguf',
+        minRamGb: 4,
+        tags: ['GGUF', '2B', 'Gemma', 'Google'],
+      ),
+      MarketPackage(
         id: 'ai-qwen25-3b-q4',
         name: 'Qwen 2.5 3B Instruct (Q4_K_M)',
         description:
@@ -98,6 +130,22 @@ class PackageCatalogRepository {
         fileName: 'qwen2.5-3b-instruct-q4_k_m.gguf',
         minRamGb: 6,
         tags: ['GGUF', '3B', 'En İyi Türkçe'],
+      ),
+      MarketPackage(
+        id: 'ai-gemma3-4b-q4',
+        name: 'Gemma 3 4B Instruct (Q4_K_M)',
+        description:
+            'Google Gemma 3 4B high-capability offline model for 6 GB+ RAM devices.',
+        type: KasaPackageType.aiModel,
+        languageCode: 'global',
+        version: '3.0.0',
+        sizeBytes: 2489894016,
+        sha256: '',
+        downloadUrl:
+            'https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf',
+        fileName: 'gemma-3-4b-it-q4_k_m.gguf',
+        minRamGb: 6,
+        tags: ['GGUF', '4B', 'Gemma', 'Google'],
       ),
     ];
   }
