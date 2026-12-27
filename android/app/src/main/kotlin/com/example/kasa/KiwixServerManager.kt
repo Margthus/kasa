@@ -7,7 +7,9 @@ import org.kiwix.libkiwix.Library
 import org.kiwix.libkiwix.Server
 import org.kiwix.libzim.Archive
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.ServerSocket
+import java.net.URL
 
 /**
  * Resmi C++ `libkiwix` (v2.7.0) yerel HTTP sunucusu yöneticisi.
@@ -55,16 +57,36 @@ class KiwixServerManager {
         library = lib
         server = kiwixServer
 
-        val slug = file.nameWithoutExtension
-        val contentUrl = "http://127.0.0.1:$freePort/content/$slug/"
         val rootUrl = "http://127.0.0.1:$freePort/"
+        val candidates = listOfNotNull(
+            book.id?.takeIf { it.isNotBlank() }?.let { "http://127.0.0.1:$freePort/content/$it/" },
+            book.name?.takeIf { it.isNotBlank() }?.let { "http://127.0.0.1:$freePort/content/$it/" },
+            "http://127.0.0.1:$freePort/content/${file.nameWithoutExtension}/"
+        )
+        val contentUrl = candidates.firstOrNull { isLocalUrlReachable(it) } ?: rootUrl
 
         return mapOf(
             "url" to contentUrl,
             "rootUrl" to rootUrl,
             "port" to freePort,
-            "title" to (book.title ?: slug)
+            "title" to (book.title ?: file.nameWithoutExtension)
         )
+    }
+
+    private fun isLocalUrlReachable(urlStr: String): Boolean {
+        return try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 500
+                readTimeout = 500
+            }
+            val code = conn.responseCode
+            conn.disconnect()
+            code in 200..399
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Synchronized

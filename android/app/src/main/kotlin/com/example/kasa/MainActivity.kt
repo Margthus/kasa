@@ -1,9 +1,12 @@
 package com.example.kasa
 
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
@@ -13,6 +16,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private val kiwixServerManager = KiwixServerManager()
+    private val kiwixExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -93,8 +98,16 @@ class MainActivity : FlutterFragmentActivity() {
                     "startZimServer" -> {
                         val zimPath = call.argument<String>("zimPath")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing zimPath", null)
-                        val info = kiwixServerManager.startForZim(applicationContext, zimPath)
-                        result.success(info)
+                        kiwixExecutor.execute {
+                            try {
+                                val info = kiwixServerManager.startForZim(applicationContext, zimPath)
+                                mainHandler.post { result.success(info) }
+                            } catch (e: Throwable) {
+                                mainHandler.post {
+                                    result.error("KIWIX_ERROR", e.message ?: "Kiwix server error", null)
+                                }
+                            }
+                        }
                     }
 
                     "stopZimServer" -> {
