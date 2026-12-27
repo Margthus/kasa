@@ -41,6 +41,22 @@ class PackageCatalogRepository {
     return const [
       // ==================== AI MODELLERİ (GLOBAL / ÇOK DİLLİ) ====================
       MarketPackage(
+        id: 'ai-qwen25-0.5b-q4',
+        name: 'Qwen 2.5 0.5B Instruct (Q4_K_M)',
+        description:
+            'Ultra-compact 469 MB multilingual offline model — instant download & runs on any 2 GB+ RAM Android.',
+        type: KasaPackageType.aiModel,
+        languageCode: 'global',
+        version: '2.5.0',
+        sizeBytes: 491400032,
+        sha256: '',
+        downloadUrl:
+            'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+        fileName: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+        minRamGb: 2,
+        tags: ['GGUF', '0.5B', 'Ultra Hızlı'],
+      ),
+      MarketPackage(
         id: 'ai-qwen25-1.5b-q4',
         name: 'Qwen 2.5 1.5B Instruct (Q4_K_M)',
         description:
@@ -48,7 +64,7 @@ class PackageCatalogRepository {
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.5.0',
-        sizeBytes: 1120 * mb,
+        sizeBytes: 1117320736,
         sha256: '',
         downloadUrl:
             'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
@@ -64,7 +80,7 @@ class PackageCatalogRepository {
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '3.2.0',
-        sizeBytes: 808 * mb,
+        sizeBytes: 807694464,
         sha256: '',
         downloadUrl:
             'https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf',
@@ -80,7 +96,7 @@ class PackageCatalogRepository {
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.5.0',
-        sizeBytes: 2050 * mb,
+        sizeBytes: 2104932768,
         sha256: '',
         downloadUrl:
             'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf',

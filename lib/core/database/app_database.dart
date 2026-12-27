@@ -49,6 +49,14 @@ class MapWaypoints extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
+class ChatMessages extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get role => text()(); // user | assistant | system
+  TextColumn get content => text()();
+  TextColumn get modelName => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
 /// FTS5 arama sonucu modeli.
 class FtsSearchResult {
   const FtsSearchResult({
@@ -64,7 +72,15 @@ class FtsSearchResult {
   final String snippet;
 }
 
-@DriftDatabase(tables: [InstalledPackages, VaultNotes, SurvivalGuides, MapWaypoints])
+@DriftDatabase(
+  tables: [
+    InstalledPackages,
+    VaultNotes,
+    SurvivalGuides,
+    MapWaypoints,
+    ChatMessages,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -94,7 +110,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -113,6 +129,9 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(mapWaypoints);
+          }
+          if (from < 3) {
+            await m.createTable(chatMessages);
           }
         },
       );

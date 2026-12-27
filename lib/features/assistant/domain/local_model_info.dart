@@ -1,0 +1,52 @@
+class LocalModelInfo {
+  const LocalModelInfo({
+    required this.id,
+    required this.name,
+    required this.filePath,
+    required this.sizeBytes,
+  });
+
+  final String id;
+  final String name;
+  final String filePath;
+  final int sizeBytes;
+}
+
+class AssistantMessage {
+  const AssistantMessage({
+    required this.id,
+    required this.role,
+    required this.content,
+    required this.modelName,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String role; // user | assistant | system
+  final String content;
+  final String modelName;
+  final DateTime createdAt;
+
+  bool get isUser => role == 'user';
+}
+
+class DeviceGpuSummary {
+  const DeviceGpuSummary({
+    required this.vulkanSupported,
+    required this.gpuName,
+    required this.freeRamMb,
+    required this.recommendedGpuLayers,
+  });
+
+  final bool vulkanSupported;
+  final String gpuName;
+  final int freeRamMb;
+  final int recommendedGpuLayers;
+
+  String get displayBadge {
+    final accel = vulkanSupported && recommendedGpuLayers > 0
+        ? 'Vulkan ($gpuName)'
+        : 'CPU (ARM64)';
+    return '$accel • Boş RAM: $freeRamMb MB';
+  }
+}
