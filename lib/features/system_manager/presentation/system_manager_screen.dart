@@ -522,14 +522,17 @@ class _MarketPackageCard extends StatelessWidget {
                 _MetaPill(label: package.languageBadge, accent: true),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              package.description,
-              style: textTheme.bodyMedium?.copyWith(
-                height: 1.38,
-                color: colorScheme.onSurface.withValues(alpha: 0.9),
+            if (package.type != KasaPackageType.aiModel &&
+                package.description.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                package.description,
+                style: textTheme.bodyMedium?.copyWith(
+                  height: 1.38,
+                  color: colorScheme.onSurface.withValues(alpha: 0.9),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 6,

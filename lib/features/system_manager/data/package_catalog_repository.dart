@@ -36,10 +36,25 @@ class PackageCatalogRepository {
   List<MarketPackage> getVerifiedAiModels() {
     return const [
       MarketPackage(
+        id: 'ai-gemma4-e2b-q4',
+        name: 'Gemma 4 E2B Instruct (Q4_K_M)',
+        description: '',
+        type: KasaPackageType.aiModel,
+        languageCode: 'global',
+        version: '4.0.0',
+        sizeBytes: 3106738272,
+        sha256: '',
+        downloadUrl:
+            'https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf',
+        fileName: 'gemma-4-E2B-it-Q4_K_M.gguf',
+        minRamGb: 4,
+        isMostStable: true,
+        tags: ['GGUF', 'E2B', 'Gemma 4', 'Google'],
+      ),
+      MarketPackage(
         id: 'ai-qwen25-0.5b-q4',
         name: 'Qwen 2.5 0.5B Instruct (Q4_K_M)',
-        description:
-            'Ultra-compact 469 MB multilingual offline model — fast test & runs on any 2 GB+ RAM Android.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.5.0',
@@ -54,8 +69,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-llama32-1b-q4',
         name: 'Llama 3.2 1B Instruct (Q4_K_M)',
-        description:
-            'Lightweight Meta Llama 3.2 1B offline model for low-RAM Android devices.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '3.2.0',
@@ -70,8 +84,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-gemma3-1b-q4',
         name: 'Gemma 3 1B Instruct (Q4_K_M)',
-        description:
-            'Google Gemma 3 1B multilingual offline model — fast and accurate for 3 GB+ RAM devices.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '3.0.0',
@@ -86,8 +99,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-qwen25-1.5b-q4',
         name: 'Qwen 2.5 1.5B Instruct (Q4_K_M)',
-        description:
-            'Strong multilingual (TR/EN/ES/FR/DE/AR/ZH) offline assistant balanced for 4 GB+ RAM.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.5.0',
@@ -102,8 +114,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-gemma2-2b-q4',
         name: 'Gemma 2 2B Instruct (Q4_K_M)',
-        description:
-            'Google Gemma 2 2B offline model with strong reasoning and clean responses for 4 GB+ RAM.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.0.0',
@@ -118,8 +129,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-qwen25-3b-q4',
         name: 'Qwen 2.5 3B Instruct (Q4_K_M)',
-        description:
-            'High-quality Turkish & multilingual reasoning; recommended for 6 GB+ RAM devices.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '2.5.0',
@@ -134,8 +144,7 @@ class PackageCatalogRepository {
       MarketPackage(
         id: 'ai-gemma3-4b-q4',
         name: 'Gemma 3 4B Instruct (Q4_K_M)',
-        description:
-            'Google Gemma 3 4B high-capability offline model for 6 GB+ RAM devices.',
+        description: '',
         type: KasaPackageType.aiModel,
         languageCode: 'global',
         version: '3.0.0',
