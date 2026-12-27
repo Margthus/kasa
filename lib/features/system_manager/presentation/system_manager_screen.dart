@@ -587,6 +587,9 @@ class _MarketPackageCard extends StatelessWidget {
         final speedText = downloadState.bytesPerSecond > 0
             ? ' • ${formatBytes(downloadState.bytesPerSecond.round())}/s'
             : '';
+        final torrentBadge = downloadState.isTorrent
+            ? ' • P2P (${downloadState.peers})'
+            : '';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -599,7 +602,7 @@ class _MarketPackageCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${formatBytes(downloadState.downloadedBytes)} / ${formatBytes(downloadState.totalBytes)}$speedText',
+                    '${formatBytes(downloadState.downloadedBytes)} / ${formatBytes(downloadState.totalBytes)}$speedText$torrentBadge',
                     style: textTheme.labelSmall,
                   ),
                 ),

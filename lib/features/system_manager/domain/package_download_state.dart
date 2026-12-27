@@ -8,6 +8,8 @@ class PackageDownloadState {
     this.downloadedBytes = 0,
     this.totalBytes = 0,
     this.bytesPerSecond = 0,
+    this.isTorrent = false,
+    this.peers = 0,
     this.localPath,
     this.errorMessage,
   });
@@ -17,6 +19,8 @@ class PackageDownloadState {
   final int downloadedBytes;
   final int totalBytes;
   final double bytesPerSecond;
+  final bool isTorrent;
+  final int peers;
   final String? localPath;
   final String? errorMessage;
 
@@ -30,6 +34,8 @@ class PackageDownloadState {
     int? downloadedBytes,
     int? totalBytes,
     double? bytesPerSecond,
+    bool? isTorrent,
+    int? peers,
     String? localPath,
     String? errorMessage,
     bool clearError = false,
@@ -40,6 +46,8 @@ class PackageDownloadState {
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
       bytesPerSecond: bytesPerSecond ?? this.bytesPerSecond,
+      isTorrent: isTorrent ?? this.isTorrent,
+      peers: peers ?? this.peers,
       localPath: localPath ?? this.localPath,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );

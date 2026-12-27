@@ -1,0 +1,222 @@
+package com.example.kasa
+
+import android.os.Handler
+import android.os.Looper
+import io.flutter.plugin.common.EventChannel
+import org.libtorrent4j.SessionHandle
+import org.libtorrent4j.SessionManager
+import org.libtorrent4j.SessionParams
+import org.libtorrent4j.SettingsPack
+import org.libtorrent4j.Sha1Hash
+import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.swig.settings_pack
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
+/**
+ * KASA için hafif, seeding-kapalı Android `libtorrent4j` indirme motoru.
+ * Kiwix `.zim.torrent` dosyalarını P2P + WebSeed hibrit olarak indirir.
+ */
+class TorrentEngineManager {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val session = SessionManager()
+    private val activeTasks = ConcurrentHashMap<String, ActiveTorrentTask>()
+
+    @Volatile
+    private var isStarted = false
+
+    @Volatile
+    private var eventSink: EventChannel.EventSink? = null
+
+    private var scheduler: ScheduledExecutorService? = null
+
+    private data class ActiveTorrentTask(
+        val id: String,
+        val infoHash: Sha1Hash,
+        val saveDir: File,
+        val primaryFileName: String,
+        val totalBytes: Long,
+        val torrentFile: File,
+        @Volatile var isPaused: Boolean = false
+    )
+
+    fun setEventSink(sink: EventChannel.EventSink?) {
+        eventSink = sink
+    }
+
+    @Synchronized
+    private fun ensureStarted() {
+        if (isStarted) return
+
+        val settings = SettingsPack().apply {
+            downloadRateLimit(0) // sınırsız indirme
+            uploadRateLimit(16 * 1024) // minimal protokol trafiği (seeding kapalı)
+            connectionsLimit(80)
+            activeDownloads(3)
+            activeSeeds(0)
+            setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), false)
+            setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
+            setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
+        }
+
+        session.start(SessionParams(settings))
+        isStarted = true
+
+        scheduler = Executors.newSingleThreadScheduledExecutor().also { exec ->
+            exec.scheduleAtFixedRate({ pollProgress() }, 500, 500, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    fun startTorrent(id: String, torrentFilePath: String, saveDirPath: String): Map<String, Any> {
+        ensureStarted()
+
+        val torrentFile = File(torrentFilePath)
+        if (!torrentFile.exists()) {
+            throw IllegalArgumentException("Torrent dosyası bulunamadı: $torrentFilePath")
+        }
+
+        val saveDir = File(saveDirPath)
+        if (!saveDir.exists()) {
+            saveDir.mkdirs()
+        }
+
+        val info = TorrentInfo(torrentFile)
+        val existingHandle = session.find(info.infoHash())
+        if (existingHandle != null && existingHandle.isValid) {
+            existingHandle.resume()
+        } else {
+            session.download(info, saveDir)
+        }
+
+        val primaryName = if (info.numFiles() > 0) info.files().filePath(0) else info.name()
+        val task = ActiveTorrentTask(
+            id = id,
+            infoHash = info.infoHash(),
+            saveDir = saveDir,
+            primaryFileName = primaryName,
+            totalBytes = info.totalSize(),
+            torrentFile = torrentFile,
+            isPaused = false
+        )
+        activeTasks[id] = task
+
+        return mapOf(
+            "id" to id,
+            "totalBytes" to info.totalSize(),
+            "fileName" to primaryName
+        )
+    }
+
+    fun pauseTorrent(id: String) {
+        val task = activeTasks[id] ?: return
+        task.isPaused = true
+        val handle = session.find(task.infoHash)
+        if (handle != null && handle.isValid) {
+            handle.pause()
+        }
+        emitEvent(
+            mapOf(
+                "id" to id,
+                "status" to "paused",
+                "downloadedBytes" to (handle?.status()?.totalDone() ?: 0L),
+                "totalBytes" to task.totalBytes,
+                "bytesPerSecond" to 0.0,
+                "peers" to 0
+            )
+        )
+    }
+
+    fun resumeTorrent(id: String) {
+        val task = activeTasks[id] ?: return
+        task.isPaused = false
+        val handle = session.find(task.infoHash)
+        if (handle != null && handle.isValid) {
+            handle.resume()
+        }
+    }
+
+    fun cancelTorrent(id: String) {
+        val task = activeTasks.remove(id) ?: return
+        val handle = session.find(task.infoHash)
+        if (handle != null && handle.isValid) {
+            session.remove(handle, SessionHandle.DELETE_FILES)
+        }
+        if (task.torrentFile.exists()) {
+            task.torrentFile.delete()
+        }
+        emitEvent(
+            mapOf(
+                "id" to id,
+                "status" to "cancelled"
+            )
+        )
+    }
+
+    private fun pollProgress() {
+        if (!isStarted || activeTasks.isEmpty()) return
+
+        for ((id, task) in activeTasks.entries.toList()) {
+            val handle = session.find(task.infoHash) ?: continue
+            if (!handle.isValid) continue
+
+            val status = handle.status()
+            val doneBytes = status.totalDone()
+            val totalBytes = if (status.totalWanted() > 0) status.totalWanted() else task.totalBytes
+            val speed = status.downloadPayloadRate().toDouble()
+            val peers = status.numPeers()
+
+            if (status.isFinished || status.isSeeding || (totalBytes > 0 && doneBytes >= totalBytes)) {
+                // İndirme tamamlandı: seeding yapmadan oturumdan çıkar, dosyayı koru.
+                activeTasks.remove(id)
+                session.remove(handle)
+                if (task.torrentFile.exists()) {
+                    task.torrentFile.delete()
+                }
+                val finalFile = File(task.saveDir, task.primaryFileName)
+                emitEvent(
+                    mapOf(
+                        "id" to id,
+                        "status" to "completed",
+                        "downloadedBytes" to totalBytes,
+                        "totalBytes" to totalBytes,
+                        "bytesPerSecond" to 0.0,
+                        "peers" to peers,
+                        "localPath" to finalFile.absolutePath
+                    )
+                )
+            } else if (!task.isPaused) {
+                emitEvent(
+                    mapOf(
+                        "id" to id,
+                        "status" to "downloading",
+                        "downloadedBytes" to doneBytes,
+                        "totalBytes" to totalBytes,
+                        "bytesPerSecond" to speed,
+                        "peers" to peers
+                    )
+                )
+            }
+        }
+    }
+
+    private fun emitEvent(payload: Map<String, Any>) {
+        val sink = eventSink ?: return
+        mainHandler.post {
+            sink.success(payload)
+        }
+    }
+
+    fun shutdown() {
+        scheduler?.shutdownNow()
+        scheduler = null
+        activeTasks.clear()
+        if (isStarted) {
+            session.stop()
+            isStarted = false
+        }
+    }
+}

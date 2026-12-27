@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import '../data/installed_packages_repository.dart';
 import '../data/kiwix_opds_service.dart';
 import '../data/package_catalog_repository.dart';
 import '../data/resumable_download_service.dart';
+import '../data/torrent_download_service.dart';
 import '../domain/market_package.dart';
 import '../domain/package_download_state.dart';
 
@@ -18,6 +20,10 @@ final packageCatalogRepositoryProvider = Provider<PackageCatalogRepository>(
 
 final kiwixOpdsServiceProvider = Provider<KiwixOpdsService>(
   (ref) => KiwixOpdsService(),
+);
+
+final torrentDownloadServiceProvider = Provider<TorrentDownloadService>(
+  (ref) => TorrentDownloadService(),
 );
 
 final installedPackagesRepositoryProvider =
@@ -132,12 +138,95 @@ class SystemManagerState {
 }
 
 class SystemManagerController extends Notifier<SystemManagerState> {
+  StreamSubscription<TorrentProgressEvent>? _torrentSub;
+
   @override
   SystemManagerState build() {
     final catalog =
         ref.read(packageCatalogRepositoryProvider).getBuiltInCatalog();
+    final torrentService = ref.read(torrentDownloadServiceProvider);
+    if (torrentService.isSupported) {
+      _torrentSub?.cancel();
+      _torrentSub = torrentService.events.listen(_handleTorrentEvent);
+      ref.onDispose(() {
+        _torrentSub?.cancel();
+      });
+    }
     Future.microtask(refreshInstalledAndStorage);
     return SystemManagerState(catalog: catalog);
+  }
+
+  Future<void> _handleTorrentEvent(TorrentProgressEvent event) async {
+    if (event.id.isEmpty) return;
+    final pkg = state.catalog.where((p) => p.id == event.id).firstOrNull;
+
+    switch (event.status) {
+      case 'downloading':
+        _updatePackageState(
+          event.id,
+          (state.downloads[event.id] ??
+                  PackageDownloadState(packageId: event.id))
+              .copyWith(
+            status: PackageInstallStatus.downloading,
+            downloadedBytes: event.downloadedBytes,
+            totalBytes:
+                event.totalBytes > 0 ? event.totalBytes : (pkg?.sizeBytes ?? 0),
+            bytesPerSecond: event.bytesPerSecond,
+            isTorrent: true,
+            peers: event.peers,
+            clearError: true,
+          ),
+        );
+      case 'paused':
+        _updatePackageState(
+          event.id,
+          (state.downloads[event.id] ??
+                  PackageDownloadState(packageId: event.id))
+              .copyWith(
+            status: PackageInstallStatus.paused,
+            downloadedBytes: event.downloadedBytes,
+            totalBytes:
+                event.totalBytes > 0 ? event.totalBytes : (pkg?.sizeBytes ?? 0),
+            bytesPerSecond: 0,
+            isTorrent: true,
+            clearError: true,
+          ),
+        );
+      case 'cancelled':
+        _updatePackageState(
+          event.id,
+          PackageDownloadState(
+            packageId: event.id,
+            status: PackageInstallStatus.available,
+            totalBytes: pkg?.sizeBytes ?? 0,
+          ),
+        );
+      case 'completed':
+        final localPath = event.localPath;
+        if (pkg != null && localPath != null) {
+          final repo = await _getInstalledRepo();
+          final file = File(localPath);
+          final actualSize =
+              await file.exists() ? await file.length() : event.totalBytes;
+          await repo?.markInstalled(
+            package: pkg,
+            localPath: localPath,
+            actualSizeBytes: actualSize,
+          );
+          _updatePackageState(
+            event.id,
+            PackageDownloadState(
+              packageId: event.id,
+              status: PackageInstallStatus.installed,
+              downloadedBytes: actualSize,
+              totalBytes: actualSize,
+              isTorrent: true,
+              localPath: localPath,
+            ),
+          );
+          await refreshInstalledAndStorage();
+        }
+    }
   }
 
   void setCategory(KasaPackageType? category) {
@@ -284,21 +373,71 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     final repo = await _getInstalledRepo();
     if (repo == null) return;
 
-    final downloader = ref.read(resumableDownloadServiceProvider);
-    final destination = File(
-      p.join(repo.storagePaths.directoryFor(pkg.type).path, pkg.fileName),
-    );
+    final current = state.stateFor(pkg);
+    final torrentService = ref.read(torrentDownloadServiceProvider);
+
+    // Eğer bu paket zaten Torrent ile duraklatılmışsa doğrudan native resume yap.
+    if (current.isTorrent &&
+        current.status == PackageInstallStatus.paused &&
+        torrentService.isSupported) {
+      await torrentService.resumeTorrent(pkg.id);
+      _updatePackageState(
+        pkg.id,
+        current.copyWith(
+          status: PackageInstallStatus.downloading,
+          clearError: true,
+        ),
+      );
+      return;
+    }
+
+    final targetDir = repo.storagePaths.directoryFor(pkg.type);
+    final destination = File(p.join(targetDir.path, pkg.fileName));
 
     _updatePackageState(
       pkg.id,
-      state.stateFor(pkg).copyWith(
-            status: PackageInstallStatus.downloading,
-            clearError: true,
-          ),
+      current.copyWith(
+        status: PackageInstallStatus.downloading,
+        clearError: true,
+      ),
     );
 
+    // Android'de Kiwix ZIM paketleri için önce resmi `.zim.torrent` + `libtorrent4j` dene.
+    final parsedUri = Uri.parse(pkg.downloadUrl);
+    if (torrentService.isSupported &&
+        pkg.type == KasaPackageType.knowledgeZim &&
+        parsedUri.host.contains('kiwix.org')) {
+      try {
+        final torrentFile = await torrentService.fetchKiwixTorrentFile(
+          packageId: pkg.id,
+          packageUri: parsedUri,
+          saveDir: targetDir,
+        );
+        if (torrentFile != null) {
+          _updatePackageState(
+            pkg.id,
+            state.stateFor(pkg).copyWith(
+                  status: PackageInstallStatus.downloading,
+                  isTorrent: true,
+                  clearError: true,
+                ),
+          );
+          await torrentService.startTorrent(
+            id: pkg.id,
+            torrentFile: torrentFile,
+            saveDir: targetDir,
+          );
+          return;
+        }
+      } catch (_) {
+        // Torrent başlatılamazsa sessizce 4x Multi-Mirror HTTP fallback'e geç.
+      }
+    }
+
+    final downloader = ref.read(resumableDownloadServiceProvider);
+
     try {
-      var targetUri = Uri.parse(pkg.downloadUrl);
+      var targetUri = parsedUri;
       var mirrorUrls = <Uri>[];
       var expectedSha256 = pkg.sha256;
 
@@ -397,10 +536,21 @@ class SystemManagerController extends Notifier<SystemManagerState> {
   }
 
   void pauseDownload(String packageId) {
+    final dl = state.downloads[packageId];
+    if (dl?.isTorrent == true) {
+      ref.read(torrentDownloadServiceProvider).pauseTorrent(packageId);
+      return;
+    }
     ref.read(resumableDownloadServiceProvider).pause(packageId);
   }
 
   Future<void> cancelDownload(MarketPackage pkg) async {
+    final dl = state.downloads[pkg.id];
+    if (dl?.isTorrent == true) {
+      await ref.read(torrentDownloadServiceProvider).cancelTorrent(pkg.id);
+      return;
+    }
+
     final repo = await _getInstalledRepo();
     if (repo == null) return;
 
