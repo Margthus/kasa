@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/database/database_provider.dart';
 import '../../../core/downloads/download_package.dart';
+import '../../survival/presentation/survival_controller.dart';
 import '../data/installed_packages_repository.dart';
 import '../data/kiwix_opds_service.dart';
 import '../data/maplibre_region_downloader.dart';
@@ -587,6 +588,9 @@ class SystemManagerController extends Notifier<SystemManagerState> {
           localPath: downloadedFile.path,
         ),
       );
+      if (pkg.type == KasaPackageType.survivalPack) {
+        ref.invalidate(survivalRepositoryProvider);
+      }
       await refreshInstalledAndStorage();
     } on DownloadPausedException {
       _updatePackageState(

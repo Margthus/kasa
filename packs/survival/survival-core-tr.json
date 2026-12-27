@@ -1,0 +1,37 @@
+{
+  "packId": "survival-core-tr",
+  "version": "1.0.0",
+  "language": "tur",
+  "guides": [
+    {
+      "slug": "deprem-ani-ve-sonrasi",
+      "category": "Deprem & Afet",
+      "title": "Deprem Anı ve Sonrası Hayatta Kalma Protokolü",
+      "bodyMarkdown": "# Deprem Anında (Çök - Kapan - Tutun)\n\nSarsıntı başladığında merdivenlere, asansöre veya balkonlara koşmayın. Sağlam bir masa, yatak veya koltuk yanına çömelip baş ve boynunuzu koruyun.\n\n## İlk 10 Dakika\n- Gaz, su ve elektrik ana vanalarını/şalterlerini kapatın.\n- Kibrit, çakmak veya elektrik düğmesi kullanmayın (gaz sızıntısı riski).\n- Yalnızca acil durumlarda SMS veya internet tabanlı kısa mesaj kullanın; sesli aramaları meşgul etmeyin.\n\n- [ ] Çök - Kapan - Tutun uygula, pencerelerden uzak dur\n- [ ] Sarsıntı durunca gaz, elektrik ve su vanalarını kapat\n- [ ] Sağlam ayakkabı giy, acil çantanı ve KASA cihazını al\n- [ ] Belirlenen açık toplanma alanına geç ve artçılara dikkat et\n- [ ] Aile bireylerine tek kısa SMS ile durum bildir"
+    },
+    {
+      "slug": "ciddi-kanama-kontrolu",
+      "category": "İlk Yardım",
+      "title": "Ciddi Kanama Kontrolü ve Turnike Uygulaması",
+      "bodyMarkdown": "# Şiddetli Dış Kanama Müdahalesi\n\nHayatı tehdit eden arteriyel (fışkıran, parlak kırmızı) veya yoğun kanamalarda ilk 3 dakika kritiktir.\n\n## Adımlar\n1. Temiz bez, gazlı bez veya kıyafetle yaranın doğrudan üzerine **iki elinizle güçlü ve kesintisiz baskı** uygulayın.\n2. Bez kanla dolarsa **alttaki bezi kaldırmadan** üzerine yeni bez ekleyip baskıya devam edin.\n3. Uzuvda (kol/bacak) doğrudan baskıyla durmayan ölümcül kanama varsa, yaranın **5–7 cm üstüne** (eklem üzerine değil) turnike uygulayın ve kanama tamamen durana kadar sıkın.\n4. Turnike takılan **saati** mutlaka yaralının alnına veya görünür bir yere yazın.\n\n- [ ] Eldiven veya bariyer varsa giy, güvenli alanı kontrol et\n- [ ] Yara üzerine doğrudan ve kesintisiz güçlü baskı uygula\n- [ ] Kanama durmuyorsa uzvun 5–7 cm üstüne turnike uygula\n- [ ] Turnike uygulama saatini mutlaka not et\n- [ ] Yaralıyı sıcak tut (şok önleme) ve tıbbi yardım çağır"
+    },
+    {
+      "slug": "su-aritma-yontemleri",
+      "category": "Su & Beslenme",
+      "title": "Acil Durumda İçme Suyu Arıtma Yöntemleri",
+      "bodyMarkdown": "# Güvenli İçme Suyu Hazırlama\n\nKaynağı belirsiz sular bakteri, virüs ve parazit taşıyabilir. İshal ve dehidrasyon acil durumlarda en hızlı güç kaybına yol açar.\n\n## 1. Ön Süzme\nBulanık suyu temiz pamuklu bez, kahve filtresi veya katmanlı kumaştan geçirerek tortuyu ayırın.\n\n## 2. Kaynatma (En Güvenilir Yöntem)\nSuyu fokurdayarak kaynama noktasına getirin ve **en az 1 dakika** (2000 metre üzeri rakımda **3 dakika**) kaynatın. Kendi kendine soğumasını bekleyin.\n\n## 3. Kokusuz Çamaşır Suyu (%5–6 Sodyum Hipoklorit)\nKaynatma imkânı yoksa berrak 1 litre suya **2 damla** (bulanıksa 4 damla) katkısız/kokusuz çamaşır suyu damlatın, karıştırın ve **30 dakika** bekleyin.\n\n- [ ] Bulanık suyu temiz bez veya filtre ile tortusundan süz\n- [ ] Suyu en az 1 dakika (yüksek rakımda 3 dk) fokurdatarak kaynat\n- [ ] Kaynatma yoksa 1 L suya 2 damla kokusuz klor ekleyip 30 dk bekle\n- [ ] Arıtılan suyu temiz ve kapalı kapta sakla"
+    },
+    {
+      "slug": "hipotermi-ve-barinma",
+      "category": "Barınma & İklim",
+      "title": "Hipotermi Önleme ve Acil Barınak Kurma",
+      "bodyMarkdown": "# Vücut Isısını Koruma (3 Kuralı)\n\nİnsan sert soğukta barınaksız **3 saat**, susuz **3 gün**, aç **3 hafta** dayanabilir. En büyük ısı kaybı **ıslak zeminle doğrudan temas** (iletim) ve **rüzgâr** (taşınım) yoluyla olur.\n\n## Barınak İlkeleri\n- Rüzgârı kesen, sel yatağı ve devrilecek ağaçlardan uzak yüksek/kuru zemin seçin.\n- Yere mutlaka yalıtım katmanı serin (kuru yaprak, karton, dal, mat).\n- Barınağı mümkün olduğunca küçük tutun ki vücut ısınız içeriyi ısıtabilsin.\n\n## Hipotermi İlk Yardım\n- Islak kıyafetleri çıkarıp kuru katmanlar giydirin.\n- Kişiyi yavaşça ısıtın (gövde, koltuk altı, kasık); doğrudan aşırı sıcak su veya ateşle hızlı ısıtmaktan kaçının.\n- Bilinci açıksa ılık, şekerli içecek verin (alkol ve kafein kesinlikle vermeyin).\n\n- [ ] Rüzgârdan korunaklı ve kuru bir zemin seç\n- [ ] Yerle temas arasına en az 10 cm yalıtım katmanı yerleştir\n- [ ] Islak kıyafetleri kuru olanlarla değiştir\n- [ ] Baş ve boyun bölgesini mutlaka kapat (ısı kaybının %30'u)"
+    },
+    {
+      "slug": "acil-haberlesme-ve-sos",
+      "category": "Haberleşme & Sinyal",
+      "title": "Acil Durum Haberleşme, Pil Tasarrufu ve SOS Sinyalleri",
+      "bodyMarkdown": "# Şebeke Yokken Haberleşme ve İşaretleşme\n\n## Uluslararası 3'lü Acil Durum Kuralı\nÜç adet kısa/eşit sinyal (3 düdük, 3 fener flaşı, 3 ateş) evrensel yardım çağrısıdır. Yanıt olarak 2 sinyal verilir.\n\n## Mors SOS Kodu\n`• • •  — — —  • • •` (3 kısa, 3 uzun, 3 kısa)\n\n## Telefon & Tablet Pil Yönetimi\n- Şebeke yoksa cihazı **Uçak Moduna** alın (sürekli baz istasyonu aramak pili 3 kat hızlı bitirir).\n- KASA'da **Acil Durum OLED Siyah** temasını açın ve ekran parlaklığını kısın.\n- GPS'i yalnızca koordinat kontrolü yaparken açın, ardından kapatın.\n\n- [ ] Şebeke yoksa cihazı Uçak Moduna al ve OLED Acil Durum temasını aç\n- [ ] Konum koordinatlarını KASA Offline Maps üzerinden kaydet\n- [ ] Enkaz veya doğada bağırmak yerine düdük / 3'lü vuruş kullan\n- [ ] Acil durum frekansları için pilli FM/AM veya PMR telsiz hazır tut"
+    }
+  ]
+}

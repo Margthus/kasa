@@ -1,0 +1,25 @@
+{
+  "packId": "survival-core-en",
+  "version": "1.0.0",
+  "language": "eng",
+  "guides": [
+    {
+      "slug": "earthquake-protocol-en",
+      "category": "Disaster Response",
+      "title": "Earthquake Drop-Cover-Hold & Aftermath Protocol",
+      "bodyMarkdown": "# During Shaking (Drop, Cover, Hold On)\n\nDo not run to stairs, elevators, or balconies while shaking. Drop down beside sturdy furniture, cover your head and neck, and hold on until shaking stops.\n\n## First 10 Minutes\n- Shut off main gas, water, and electrical breakers if damage is suspected.\n- Never use lighters, matches, or light switches if you smell gas.\n- Send brief text messages instead of voice calls to keep networks clear.\n\n- [ ] Drop, Cover, and Hold On away from glass and heavy shelves\n- [ ] Shut off gas, water, and power if leaks or sparks exist\n- [ ] Put on sturdy shoes and grab your go-bag and KASA device\n- [ ] Move to an open assembly area and expect aftershocks"
+    },
+    {
+      "slug": "bleeding-control-en",
+      "category": "First Aid",
+      "title": "Severe Bleeding Control & Tourniquet Guide",
+      "bodyMarkdown": "# Life-Threatening External Bleeding\n\nSevere arterial bleeding can be fatal within minutes. Act immediately.\n\n## Steps\n1. Apply **firm, direct, continuous pressure** over the wound with clean cloth or gauze.\n2. If cloth soaks through, **do not remove it** — add fresh layers on top and keep pressing.\n3. For uncontrollable limb bleeding, apply a tourniquet **5–7 cm (2–3 in) above the wound** (never on a joint) and tighten until bleeding stops completely.\n4. Write the exact **application time** clearly on the casualty.\n\n- [ ] Ensure scene safety and put on gloves if available\n- [ ] Apply firm continuous direct pressure to the wound\n- [ ] Apply tourniquet 5–7 cm above limb wound if bleeding persists\n- [ ] Record exact tourniquet time and keep casualty warm"
+    },
+    {
+      "slug": "water-purification-en",
+      "category": "Water & Food",
+      "title": "Emergency Drinking Water Purification",
+      "bodyMarkdown": "# Making Uncertain Water Safe to Drink\n\n## 1. Pre-Filter\nPour cloudy water through clean cotton cloth or coffee filters to remove sediment.\n\n## 2. Boiling (Gold Standard)\nBring water to a rolling boil for at least **1 minute** (**3 minutes** above 2,000 m / 6,500 ft elevation), then let it cool.\n\n## 3. Unscented Household Bleach (5–6% Sodium Hypochlorite)\nAdd **2 drops per liter** of clear water (4 drops if cloudy), stir well, and wait **30 minutes** before drinking.\n\n- [ ] Pre-filter sediment through clean cloth\n- [ ] Boil vigorously for 1 minute (3 minutes at high altitude)\n- [ ] Or treat with 2 drops unscented bleach per liter and wait 30 min\n- [ ] Store purified water in a clean sealed container"
+    }
+  ]
+}

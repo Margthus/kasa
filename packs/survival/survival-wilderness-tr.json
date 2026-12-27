@@ -1,0 +1,19 @@
+{
+  "packId": "survival-wilderness-tr",
+  "version": "1.0.0",
+  "language": "tur",
+  "guides": [
+    {
+      "slug": "dogada-yon-bulma",
+      "category": "Yön Bulma",
+      "title": "Pusulasız Yön Bulma (Güneş, Saat ve Yıldızlar)",
+      "bodyMarkdown": "# Doğada Doğal Yöntemlerle Yön Tayini\n\n## 1. Gölge Çubuğu Yöntemi (Gündüz)\n1. Düz zemine yaklaşık 1 metrelik düz bir çubuk dikin ve gölgesinin ucunu bir taşla işaretleyin (bu nokta **Batı**'dır).\n2. 15–20 dakika bekleyin; gölgenin yeni ucunu ikinci taşla işaretleyin (bu nokta **Doğu**'dur).\n3. İki taşı birleştiren çizgi **Batı–Doğu** hattıdır. Sol ayağınız Batı'da, sağ ayağınız Doğu'da durduğunuzda yüzünüz **Kuzey**'e bakar.\n\n## 2. Kutup Yıldızı (Kuzey Yarımküre • Gece)\nBüyük Ayı (Kepçe) takımyıldızının ön kenarındaki iki yıldızın arasındaki mesafeyi yukarı doğru 5 kat uzattığınızda parlak **Kutup Yıldızı'na (Polaris)** ulaşırsınız. Bu yıldız her zaman gerçek **Kuzey**'i gösterir.\n\n- [ ] Düz zemine çubuk dik ve ilk gölge ucunu (Batı) işaretle\n- [ ] 15–20 dk sonra ikinci gölge ucunu (Doğu) işaretle\n- [ ] Gece Büyük Ayı kepçe ucundan 5 kat uzatarak Kutup Yıldızını bul\n- [ ] Bulduğun yönü KASA Offline Maps waypoint'leri ile doğrula"
+    },
+    {
+      "slug": "guvenli-ates-yakma",
+      "category": "Ateş & Enerji",
+      "title": "Acil Durumda Güvenli Ateş Yakma ve Söndürme",
+      "bodyMarkdown": "# Ateş Üçgeni: Kav, Çıra ve Yakacak Odun\n\nAteş yakmadan önce tüm malzemeleri hazırlayın; ateş yandıktan sonra odun aramak genellikle ateşin sönmesine yol açar.\n\n## Malzeme Katmanları\n1. **Kav (Tinder)**: Kuru ot, huş kabuğu, pamuk, kurumuş çam iğnesi — kıvılcımla anında tutuşur.\n2. **Çıra (Kindling)**: Kurşun kalem kalınlığında kuru ince dallar.\n3. **Ana Odun (Fuel)**: Bilek kalınlığında kuru dallar.\n\n## Güvenlik\n- Ateş çukurunun etrafını en az 2 metre çapında kuru yaprak ve otlardan temizleyin.\n- Ayrılırken su ve toprakla tamamen söndürüp elinizle külün soğuduğundan emin olun.\n\n- [ ] Ateş alanının çevresini 2 metre çapında temizle\n- [ ] Kav, çıra ve kalın odunu yakmadan önce 3 ayrı yığın halinde hazırla\n- [ ] Rüzgâr yönünü kontrol et, dumanın barınağa gelmesini önle\n- [ ] Ayrılmadan önce ateşi su ve toprakla tamamen söndür"
+    }
+  ]
+}
