@@ -1,11 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../data/local_zim_server.dart';
 import '../data/native_kiwix_service.dart';
 import '../domain/knowledge_item.dart';
+import 'pdf_reader_screen.dart';
 
 /// Android'de resmi C++ `libkiwix` yerel sunucusuyla tam çevrimdışı ZIM okuyucu;
 /// diğer platformlarda Dart `LocalZimServer` yedek okuyucusunu kullanır.
@@ -29,11 +33,12 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
   bool _canGoBack = false;
   bool _canGoForward = false;
   bool _isLoadingPage = true;
+  bool _isOpeningPdf = false;
   String? _error;
 
-  static const _imageTapInjectionJs = '''
+  static const _pageEnhancementJs = '''
 (function() {
-  // Kiwix Wikipedia ana sayfasındaki "Kullanıcı:The other Kiwix guy/Landing" başlığını ve alt-sayfa bağlantısını gizle
+  // 1. Kiwix Wikipedia ana sayfasındaki "Kullanıcı:The other Kiwix guy/Landing" başlığını gizle
   try {
     var kiwixMarker = /the other kiwix guy/i;
     var candidates = document.querySelectorAll('h1, #firstHeading, #contentSub, .subpages, .mw-subpages, .pcs-edit-section-title, header');
@@ -58,9 +63,46 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
     }
   } catch (_) {}
 
-  if (window.__kasaImgHooked) return;
-  window.__kasaImgHooked = true;
+  if (window.__kasaZimHooked) return;
+  window.__kasaZimHooked = true;
+
+  var pdfRegex = /\\.pdf([?#]|\$)/i;
+
+  function sendPdf(rawUrl, title) {
+    try {
+      var absUrl = new URL(rawUrl, window.location.href).href;
+      if (window.KasaPdfViewer) {
+        window.KasaPdfViewer.postMessage(JSON.stringify({ url: absUrl, title: title || '' }));
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  // 2. ZIM içindeki window.open('...pdf') çağrılarını yakala (zimgit-post-disaster vb.)
+  var origOpen = window.open;
+  window.open = function(url, target, features) {
+    if (typeof url === 'string' && pdfRegex.test(url)) {
+      if (sendPdf(url, '')) return null;
+    }
+    return origOpen ? origOpen.apply(window, arguments) : null;
+  };
+
+  // 3. Tıklamaları yakala: önce PDF bağlantısı mı kontrol et, değilse tam ekran resim aç
   document.addEventListener('click', function(e) {
+    var anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (anchor) {
+      var href = anchor.getAttribute('href') || anchor.href || '';
+      if (pdfRegex.test(href) || pdfRegex.test(anchor.href || '')) {
+        e.preventDefault();
+        e.stopPropagation();
+        var title = (anchor.getAttribute('title') || anchor.innerText || '').trim();
+        if (title.indexOf('\\n') !== -1) title = title.split('\\n')[0].trim();
+        sendPdf(anchor.href || href, title);
+        return;
+      }
+    }
+
     var el = e.target;
     while (el && el.tagName !== 'IMG' && el !== document.body) {
       el = el.parentElement;
@@ -126,8 +168,22 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
             _handleImageTap(message.message);
           },
         )
+        ..addJavaScriptChannel(
+          'KasaPdfViewer',
+          onMessageReceived: (message) {
+            _handlePdfMessage(message.message);
+          },
+        )
         ..setNavigationDelegate(
           NavigationDelegate(
+            onNavigationRequest: (request) {
+              final uri = Uri.tryParse(request.url);
+              if (uri != null && uri.path.toLowerCase().endsWith('.pdf')) {
+                _openEmbeddedPdf(request.url);
+                return NavigationDecision.prevent;
+              }
+              return NavigationDecision.navigate;
+            },
             onPageStarted: (_) {
               if (mounted) {
                 setState(() => _isLoadingPage = true);
@@ -135,7 +191,7 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
             },
             onPageFinished: (_) async {
               await controller
-                  .runJavaScript(_imageTapInjectionJs)
+                  .runJavaScript(_pageEnhancementJs)
                   .catchError((_) {});
               await _syncNavState(controller);
               if (mounted) {
@@ -196,6 +252,77 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
     } catch (_) {}
   }
 
+  void _handlePdfMessage(String payload) {
+    if (!mounted) return;
+    try {
+      final decoded = jsonDecode(payload) as Map<String, dynamic>;
+      final url = (decoded['url'] as String? ?? '').trim();
+      final title = (decoded['title'] as String? ?? '').trim();
+      if (url.isEmpty) return;
+      _openEmbeddedPdf(url, title: title);
+    } catch (_) {}
+  }
+
+  Future<void> _openEmbeddedPdf(String url, {String? title}) async {
+    if (_isOpeningPdf || !mounted) return;
+    setState(() => _isOpeningPdf = true);
+
+    try {
+      final uri = Uri.parse(url);
+      final response = await http.get(uri);
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('PDF açılamadı (HTTP ${response.statusCode})'),
+            ),
+          );
+        }
+        return;
+      }
+
+      final fileName = 'kasa_zim_pdf_${url.hashCode.abs()}.pdf';
+      final tempFile = File(p.join(Directory.systemTemp.path, fileName));
+      await tempFile.writeAsBytes(response.bodyBytes, flush: true);
+
+      final rawSegment = uri.pathSegments.isNotEmpty
+          ? Uri.decodeComponent(uri.pathSegments.last)
+          : 'Document.pdf';
+      final fallbackTitle = rawSegment
+          .replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '')
+          .replaceAll('_', ' ')
+          .replaceAll('-', ' ')
+          .trim();
+      final cleanTitle =
+          (title != null && title.isNotEmpty) ? title : fallbackTitle;
+
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PdfReaderScreen(
+            item: KnowledgeItem(
+              id: fileName,
+              title: cleanTitle.isNotEmpty ? cleanTitle : 'PDF',
+              filePath: tempFile.path,
+              type: KnowledgeItemType.pdf,
+              sizeBytes: response.bodyBytes.length,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('PDF açılamadı: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOpeningPdf = false);
+      }
+    }
+  }
+
   @override
   void dispose() {
     if (_isNativeKiwix) {
@@ -240,13 +367,13 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
             const Center(child: CircularProgressIndicator())
           else
             WebViewWidget(controller: _webViewController!),
-          if (_isLoadingPage && _webViewController != null)
+          if ((_isLoadingPage || _isOpeningPdf) && _webViewController != null)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: LinearProgressIndicator(
-                minHeight: 2,
+                minHeight: 2.5,
                 color: colorScheme.primary,
                 backgroundColor: Colors.transparent,
               ),
@@ -276,7 +403,8 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
                           size: 20),
                       color: _canGoBack
                           ? colorScheme.onSurface
-                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                          : colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.35),
                       onPressed: _canGoBack
                           ? () async {
                               await _webViewController!.goBack();
@@ -290,7 +418,8 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
                           size: 20),
                       color: _canGoForward
                           ? colorScheme.onSurface
-                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                          : colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.35),
                       onPressed: _canGoForward
                           ? () async {
                               await _webViewController!.goForward();
