@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../core/database/database_provider.dart';
+import '../../../core/search/search_query_helper.dart';
 import '../../../core/downloads/download_package.dart';
 import '../../survival/presentation/survival_controller.dart';
 import '../data/installed_packages_repository.dart';
@@ -13,6 +14,7 @@ import '../data/maplibre_region_downloader.dart';
 import '../data/package_catalog_repository.dart';
 import '../data/resumable_download_service.dart';
 import '../data/torrent_download_service.dart';
+import '../data/world_maps_catalog_service.dart';
 import '../domain/market_package.dart';
 import '../domain/package_download_state.dart';
 
@@ -22,6 +24,10 @@ final packageCatalogRepositoryProvider = Provider<PackageCatalogRepository>(
 
 final kiwixOpdsServiceProvider = Provider<KiwixOpdsService>(
   (ref) => KiwixOpdsService(),
+);
+
+final worldMapsCatalogServiceProvider = Provider<WorldMapsCatalogService>(
+  (ref) => WorldMapsCatalogService(),
 );
 
 final torrentDownloadServiceProvider = Provider<TorrentDownloadService>(
@@ -85,8 +91,16 @@ class SystemManagerState {
   final String? kiwixError;
 
   List<MarketPackage> get filteredCatalog {
-    final query = searchQuery.trim().toLowerCase();
-    return catalog.where((pkg) {
+    final query = searchQuery.trim();
+    bool matchesQuery(MarketPackage pkg) {
+      if (query.isEmpty) return true;
+      return SearchQueryHelper.matchesAllTokens(
+        query,
+        [pkg.name, pkg.description, pkg.languageCode, ...pkg.tags],
+      );
+    }
+
+    final exact = catalog.where((pkg) {
       if (selectedCategory != null && pkg.type != selectedCategory) {
         return false;
       }
@@ -94,12 +108,25 @@ class SystemManagerState {
           pkg.languageCode != selectedLanguageCode) {
         return false;
       }
-      if (query.isEmpty) return true;
-      return pkg.name.toLowerCase().contains(query) ||
-          pkg.description.toLowerCase().contains(query) ||
-          pkg.languageCode.toLowerCase().contains(query) ||
-          pkg.tags.any((t) => t.toLowerCase().contains(query));
+      return matchesQuery(pkg);
     }).toList();
+
+    // Seçili dilde özel harita veya survival paketi yoksa global/evrensel paketleri yedek olarak göster.
+    if (exact.isEmpty &&
+        selectedLanguageCode != null &&
+        selectedLanguageCode != 'global' &&
+        (selectedCategory == KasaPackageType.offlineMap ||
+            selectedCategory == KasaPackageType.survivalPack)) {
+      return catalog.where((pkg) {
+        if (pkg.type != selectedCategory) return false;
+        final isFallbackLang = pkg.languageCode == 'global' ||
+            (selectedCategory == KasaPackageType.survivalPack &&
+                pkg.languageCode == 'eng');
+        return isFallbackLang && matchesQuery(pkg);
+      }).toList();
+    }
+
+    return exact;
   }
 
   PackageDownloadState stateFor(MarketPackage pkg) {
@@ -149,6 +176,8 @@ class SystemManagerState {
 
 class SystemManagerController extends Notifier<SystemManagerState> {
   StreamSubscription<TorrentProgressEvent>? _torrentSub;
+  final Set<String> _syncedLanguageKeys = <String>{};
+  bool _hasLoadedWorldMaps = false;
 
   @override
   SystemManagerState build() {
@@ -162,8 +191,17 @@ class SystemManagerController extends Notifier<SystemManagerState> {
         _torrentSub?.cancel();
       });
     }
-    Future.microtask(refreshInstalledAndStorage);
+    Future.microtask(() async {
+      await refreshInstalledAndStorage();
+      await _autoSyncKiwixForKey('__all__');
+    });
     return SystemManagerState(catalog: catalog);
+  }
+
+  Future<void> _autoSyncKiwixForKey(String langKey) async {
+    if (_syncedLanguageKeys.contains(langKey)) return;
+    _syncedLanguageKeys.add(langKey);
+    await syncKiwixCatalog(silent: true, languageOverride: langKey == '__all__' ? null : langKey);
   }
 
   Future<void> _handleTorrentEvent(TorrentProgressEvent event) async {
@@ -234,6 +272,9 @@ class SystemManagerController extends Notifier<SystemManagerState> {
               localPath: localPath,
             ),
           );
+          if (pkg.type == KasaPackageType.survivalPack) {
+            ref.invalidate(survivalRepositoryProvider);
+          }
           await refreshInstalledAndStorage();
         }
     }
@@ -252,6 +293,9 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       state = state.copyWith(clearLanguage: true);
     } else {
       state = state.copyWith(selectedLanguageCode: languageCode);
+      if (languageCode != 'global') {
+        unawaited(_autoSyncKiwixForKey(languageCode));
+      }
     }
   }
 
@@ -277,45 +321,89 @@ class SystemManagerController extends Notifier<SystemManagerState> {
   }
 
   /// Resmi Kiwix OPDS v2 API'sinden (`library.kiwix.org/catalog/v2/entries`)
-  /// seçili dil (veya tüm diller) ve arama sorgusu için canlı ZIM arşivlerini çeker.
-  Future<void> syncKiwixCatalog() async {
+  /// canlı ZIM ve acil durum/tıp (Survival) arşivlerini çeker.
+  /// Her dil için uygulama oturumu boyunca yalnızca bir kez otomatik çalışır.
+  Future<void> syncKiwixCatalog({
+    bool silent = false,
+    String? languageOverride,
+  }) async {
+    if (state.isFetchingKiwix) return;
     state = state.copyWith(isFetchingKiwix: true, clearKiwixError: true);
 
     try {
       final kiwix = ref.read(kiwixOpdsServiceProvider);
+      final worldMaps = ref.read(worldMapsCatalogServiceProvider);
       if (!state.hasLiveLanguages) {
         await loadAllKiwixLanguages();
       }
 
-      final selectedLang = state.selectedLanguageCode;
+      final selectedLang = languageOverride ?? state.selectedLanguageCode;
       final List<String>? isoLanguages =
           (selectedLang != null && selectedLang != 'global')
               ? [selectedLang]
               : null;
 
-      final liveEntries = await kiwix.fetchEntries(
-        iso639_3Languages: isoLanguages,
-        query: state.searchQuery.trim().isEmpty ? null : state.searchQuery,
-        count: 60,
-      );
+      final shouldFetchWorldMaps = !_hasLoadedWorldMaps;
 
-      final nonZimBuiltIn = ref
-          .read(packageCatalogRepositoryProvider)
-          .getBuiltInCatalog()
-          .where((pkg) => pkg.type != KasaPackageType.knowledgeZim)
-          .toList();
+      final results = await Future.wait<List<MarketPackage>>([
+        kiwix
+            .fetchEntries(
+              iso639_3Languages: isoLanguages,
+              count: 40,
+              targetType: KasaPackageType.knowledgeZim,
+            )
+            .catchError((_) => const <MarketPackage>[]),
+        kiwix
+            .fetchSurvivalEntries(
+              iso639_3Languages: isoLanguages,
+            )
+            .catchError((_) => const <MarketPackage>[]),
+        if (shouldFetchWorldMaps)
+          worldMaps
+              .fetchAllCountryMaps()
+              .catchError((_) => const <MarketPackage>[]),
+      ]);
+
+      if (!ref.mounted) return;
+
+      final worldMapEntries =
+          shouldFetchWorldMaps && results.length > 2 ? results[2] : const <MarketPackage>[];
+      if (worldMapEntries.isNotEmpty) {
+        _hasLoadedWorldMaps = true;
+      }
+
+      final fetched = <MarketPackage>[
+        ...results[0],
+        ...results[1],
+        ...worldMapEntries,
+      ];
+
+      if (fetched.isEmpty) {
+        state = state.copyWith(isFetchingKiwix: false);
+        return;
+      }
+
+      // Mevcut yerleşik katalog + yeni canlı Kiwix girdilerini tekilleştirerek birleştir.
+      final byId = <String, MarketPackage>{
+        for (final pkg in state.catalog) pkg.id: pkg,
+      };
+      for (final pkg in fetched) {
+        byId.putIfAbsent(pkg.id, () => pkg);
+      }
 
       state = state.copyWith(
-        catalog: [...nonZimBuiltIn, ...liveEntries],
-        kiwixLiveCount: liveEntries.length,
+        catalog: byId.values.toList(),
+        kiwixLiveCount: state.kiwixLiveCount + fetched.length,
         isFetchingKiwix: false,
       );
       await refreshInstalledAndStorage();
     } catch (e) {
+      if (!ref.mounted) return;
       state = state.copyWith(
         isFetchingKiwix: false,
-        kiwixError:
-            'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
+        kiwixError: silent
+            ? null
+            : 'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
       );
     }
   }
@@ -469,9 +557,10 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       return;
     }
 
-    // Android'de Kiwix ZIM paketleri için önce resmi `.zim.torrent` + `libtorrent4j` dene.
+    // Android'de Kiwix ZIM paketleri (Bilgi Arşivi ve Survival) için önce resmi `.zim.torrent` + `libtorrent4j` dene.
     if (torrentService.isSupported &&
-        pkg.type == KasaPackageType.knowledgeZim &&
+        (pkg.type == KasaPackageType.knowledgeZim ||
+            pkg.type == KasaPackageType.survivalPack) &&
         parsedUri.host.contains('kiwix.org')) {
       try {
         final torrentFile = await torrentService.fetchKiwixTorrentFile(

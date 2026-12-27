@@ -161,6 +161,7 @@ class KiwixOpdsService {
     String? category,
     int count = 40,
     int start = 0,
+    KasaPackageType targetType = KasaPackageType.knowledgeZim,
   }) async {
     final uri = buildEntriesUri(
       iso639_3Languages: iso639_3Languages,
@@ -181,7 +182,7 @@ class KiwixOpdsService {
           'Kiwix kataloğu alınamadı (HTTP ${response.statusCode})',
         );
       }
-      return parseOpdsXml(response.body);
+      return parseOpdsXml(response.body, targetType: targetType);
     } finally {
       if (_externalClient == null) {
         client.close();
@@ -189,9 +190,44 @@ class KiwixOpdsService {
     }
   }
 
+  /// Resmi Kiwix acil durum, afet, tıp ve hayatta kalma ZIM arşivlerini
+  /// (`Ready.gov`, `Post Disaster Resource Library`, `Medicine`, `Survival`)
+  /// canlı olarak çeker ve tekilleştirir.
+  Future<List<MarketPackage>> fetchSurvivalEntries({
+    List<String>? iso639_3Languages,
+  }) async {
+    const queries = ['disaster', 'medicine', 'survival', 'first aid'];
+    final byId = <String, MarketPackage>{};
+
+    final results = await Future.wait(
+      queries.map((q) async {
+        try {
+          return await fetchEntries(
+            iso639_3Languages: iso639_3Languages,
+            query: q,
+            count: 15,
+            targetType: KasaPackageType.survivalPack,
+          );
+        } catch (_) {
+          return const <MarketPackage>[];
+        }
+      }),
+    );
+
+    for (final list in results) {
+      for (final pkg in list) {
+        byId.putIfAbsent(pkg.id, () => pkg);
+      }
+    }
+    return byId.values.toList();
+  }
+
   /// Kiwix OPDS Atom XML çıktısını [MarketPackage] listesine dönüştürür.
   /// `languageCode` doğrudan ISO 639-3 (`tur`, `eng`, `deu`, `jpn`, ...) olarak saklanır.
-  List<MarketPackage> parseOpdsXml(String xmlBody) {
+  List<MarketPackage> parseOpdsXml(
+    String xmlBody, {
+    KasaPackageType targetType = KasaPackageType.knowledgeZim,
+  }) {
     final document = XmlDocument.parse(xmlBody);
     final entries = document.findAllElements('entry');
     final packages = <MarketPackage>[];
@@ -249,7 +285,7 @@ class KiwixOpdsService {
           description: summary.isNotEmpty
               ? summary
               : 'Kiwix offline ZIM archive ($fileName)',
-          type: KasaPackageType.knowledgeZim,
+          type: targetType,
           languageCode: rawLang.isEmpty ? 'global' : rawLang,
           version: version,
           sizeBytes: sizeBytes,

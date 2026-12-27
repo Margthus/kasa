@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../core/database/database_provider.dart';
+import '../../knowledge/data/zim_header_parser.dart';
+import '../../knowledge/domain/knowledge_item.dart';
 import '../data/survival_repository.dart';
 import '../domain/survival_guide_item.dart';
 
@@ -20,6 +25,7 @@ final survivalRepositoryProvider =
 class SurvivalState {
   const SurvivalState({
     this.guides = const [],
+    this.zimArchives = const [],
     this.selectedCategory,
     this.searchQuery = '',
     this.checkedItems = const {},
@@ -27,10 +33,13 @@ class SurvivalState {
   });
 
   final List<SurvivalGuideItem> guides;
+  final List<KnowledgeItem> zimArchives;
   final String? selectedCategory;
   final String searchQuery;
   final Map<String, Set<int>> checkedItems;
   final bool isLoading;
+
+  bool get isEmptyAll => guides.isEmpty && zimArchives.isEmpty;
 
   List<String> get categories {
     final set = <String>{};
@@ -51,6 +60,7 @@ class SurvivalState {
 
   SurvivalState copyWith({
     List<SurvivalGuideItem>? guides,
+    List<KnowledgeItem>? zimArchives,
     String? selectedCategory,
     bool clearCategory = false,
     String? searchQuery,
@@ -59,6 +69,7 @@ class SurvivalState {
   }) {
     return SurvivalState(
       guides: guides ?? this.guides,
+      zimArchives: zimArchives ?? this.zimArchives,
       selectedCategory:
           clearCategory ? null : (selectedCategory ?? this.selectedCategory),
       searchQuery: searchQuery ?? this.searchQuery,
@@ -75,18 +86,50 @@ class SurvivalController extends Notifier<SurvivalState> {
     return const SurvivalState();
   }
 
-  Future<void> loadGuides() async {
-    state = state.copyWith(isLoading: true);
+  Future<void> loadGuides({bool showLoading = true}) async {
+    if (showLoading) {
+      state = state.copyWith(isLoading: true);
+    }
     try {
       final repo = await ref.read(survivalRepositoryProvider.future);
       if (repo == null) {
-        state = state.copyWith(isLoading: false);
+        if (showLoading) state = state.copyWith(isLoading: false);
         return;
       }
       final items = state.searchQuery.trim().isEmpty
           ? await repo.getAllGuides()
           : await repo.searchGuides(state.searchQuery);
-      state = state.copyWith(guides: items, isLoading: false);
+
+      // İndirilen resmi Kiwix Survival ZIM arşivlerini tara.
+      final paths = await ref.read(storagePathsProvider.future);
+      final zims = <KnowledgeItem>[];
+      if (await paths.survivalDir.exists()) {
+        await for (final entity in paths.survivalDir.list()) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.zim')) {
+            final stat = await entity.stat();
+            final header = await ZimHeaderParser.parseFile(entity);
+            final title =
+                p.basenameWithoutExtension(entity.path).replaceAll('_', ' ');
+            zims.add(
+              KnowledgeItem(
+                id: p.basename(entity.path),
+                title: title,
+                filePath: entity.path,
+                type: KnowledgeItemType.zim,
+                sizeBytes: stat.size,
+                articleCount: header?.articleCount,
+                zimVersion: header?.versionString,
+              ),
+            );
+          }
+        }
+      }
+
+      state = state.copyWith(
+        guides: items,
+        zimArchives: zims,
+        isLoading: false,
+      );
     } catch (_) {
       state = state.copyWith(isLoading: false);
     }
@@ -102,7 +145,7 @@ class SurvivalController extends Notifier<SurvivalState> {
 
   Future<void> search(String query) async {
     state = state.copyWith(searchQuery: query);
-    await loadGuides();
+    await loadGuides(showLoading: false);
   }
 
   void toggleChecklistItem(String slug, int index) {

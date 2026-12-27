@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/downloads/download_package.dart';
+import '../../knowledge/presentation/zim_reader_screen.dart';
+import '../../system_manager/domain/market_package.dart';
 import '../../system_manager/presentation/system_manager_controller.dart';
 import '../domain/survival_guide_item.dart';
 import 'survival_controller.dart';
@@ -17,6 +19,7 @@ class SurvivalScreen extends ConsumerWidget {
     final visible = state.visibleGuides;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Survival Library'),
         actions: [
@@ -27,7 +30,7 @@ class SurvivalScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: state.guides.isEmpty && state.searchQuery.isEmpty && !state.isLoading
+      body: state.isEmptyAll && state.searchQuery.isEmpty && !state.isLoading
           ? _EmptySurvivalState(
               onOpenMarket: () {
                 ref
@@ -37,12 +40,14 @@ class SurvivalScreen extends ConsumerWidget {
               },
             )
           : CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                     child: TextField(
                       onChanged: controller.search,
+                      textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         hintText: 'Rehberlerde ara (FTS5)...',
                         prefixIcon: const Icon(Icons.search_rounded),
@@ -97,7 +102,51 @@ class SurvivalScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                if (visible.isEmpty)
+                if (state.zimArchives.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    sliver: SliverList.separated(
+                      itemCount: state.zimArchives.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final zim = state.zimArchives[index];
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.all(14),
+                            leading: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.16),
+                              child: Icon(
+                                Icons.menu_book_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            title: Text(
+                              zim.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Resmi Kiwix Arşivi • ${formatBytes(zim.sizeBytes)}${zim.articleCount != null ? ' • ${zim.articleCount} madde' : ''}',
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ZimReaderScreen(item: zim),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (visible.isEmpty && state.zimArchives.isEmpty)
                   const SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
@@ -194,7 +243,7 @@ class _EmptySurvivalState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'KASA hafif kalmak için gömülü veri içermez. İstediğin dildeki acil durum ve ilk yardım rehberlerini Paket Marketi üzerinden indirebilirsin.',
+                  'KASA hafif kalmak için gömülü veri içermez. İstediğin dildeki acil durum ve ilk yardım rehberlerini Kaynaklar üzerinden indirebilirsin.',
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -202,7 +251,7 @@ class _EmptySurvivalState extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onOpenMarket,
                   icon: const Icon(Icons.storefront_rounded),
-                  label: const Text('Paket Marketi\'nden İndir'),
+                  label: const Text('Kaynaklar\'dan İndir'),
                 ),
               ],
             ),
@@ -225,6 +274,7 @@ class SurvivalGuideDetailScreen extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(title: Text(guide.title)),
       body: ListView(
         padding: const EdgeInsets.all(20),

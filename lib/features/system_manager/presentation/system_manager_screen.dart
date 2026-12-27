@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/downloads/download_package.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_provider.dart';
-import '../data/kiwix_opds_service.dart';
 import '../domain/market_package.dart';
 import '../domain/package_download_state.dart';
 import 'system_manager_controller.dart';
@@ -20,24 +19,29 @@ class SystemManagerScreen extends ConsumerWidget {
     final filtered = state.filteredCatalog;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(s.marketTitle),
         actions: [
           IconButton(
-            icon: state.isSyncing
+            icon: (state.isSyncing || state.isFetchingKiwix)
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.refresh_rounded),
-            onPressed: state.isSyncing
+            onPressed: (state.isSyncing || state.isFetchingKiwix)
                 ? null
-                : () => controller.refreshInstalledAndStorage(),
+                : () {
+                    controller.refreshInstalledAndStorage();
+                    controller.syncKiwixCatalog();
+                  },
           ),
         ],
       ),
       body: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -50,6 +54,7 @@ class SystemManagerScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
                 onChanged: controller.setSearchQuery,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: s.searchPackagesHint,
                   prefixIcon: const Icon(Icons.search_rounded),
@@ -72,164 +77,160 @@ class SystemManagerScreen extends ConsumerWidget {
               ),
             ),
           ),
-          // Kategori filtreleri
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 52,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(s.allCategories),
-                      selected: state.selectedCategory == null,
-                      onSelected: (_) => controller.setCategory(null),
-                    ),
-                  ),
-                  ...KasaPackageType.values.map(
-                    (type) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(type.localizedName(s)),
-                        selected: state.selectedCategory == type,
-                        onSelected: (_) => controller.setCategory(type),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Dil filtreleri (Tüm Diller, Global, TR, EN + Kiwix Tüm Diller Seçicisi)
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 46,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(s.allLanguages),
-                      selected: state.selectedLanguageCode == null,
-                      onSelected: (_) => controller.setLanguageFilter(null),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(s.globalLanguage),
-                      selected: state.selectedLanguageCode == 'global',
-                      onSelected: (_) => controller.setLanguageFilter('global'),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: const Text('TUR • Türkçe'),
-                      selected: state.selectedLanguageCode == 'tur',
-                      onSelected: (_) => controller.setLanguageFilter('tur'),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: const Text('ENG • English'),
-                      selected: state.selectedLanguageCode == 'eng',
-                      onSelected: (_) => controller.setLanguageFilter('eng'),
-                    ),
-                  ),
-                  if (state.selectedLanguageCode != null &&
-                      state.selectedLanguageCode != 'global' &&
-                      state.selectedLanguageCode != 'tur' &&
-                      state.selectedLanguageCode != 'eng')
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(state.selectedLanguageCode!.toUpperCase()),
-                        selected: true,
-                        onSelected: (_) => controller.setLanguageFilter(null),
-                      ),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.translate_rounded, size: 16),
-                    label: Text(
-                      '${s.moreLanguages} (${state.availableLanguages.length})',
-                    ),
-                    onPressed: () =>
-                        _openKiwixLanguagePicker(context, state, controller, s),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Kiwix OPDS Canlı Katalog Çubuğu
+          // Kategori ve Dil açılır menü filtreleri
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.public_rounded,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              state.kiwixLiveCount > 0
-                                  ? 'Kiwix OPDS • ${state.kiwixLiveCount} canlı arşiv yüklendi'
-                                  : 'Kiwix OPDS v2 Canlı Kataloğu',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            if (state.kiwixError != null)
-                              Text(
-                                state.kiwixError!,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                    ),
-                              ),
-                          ],
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 2,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: state.isFetchingKiwix
-                            ? null
-                            : () => controller.syncKiwixCatalog(),
-                        icon: state.isFetchingKiwix
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.cloud_download_outlined, size: 16),
-                        label: const Text('Kiwix Çek'),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          key: const ValueKey('category_filter_dropdown'),
+                          value: state.selectedCategory?.name ?? '__all__',
+                          isExpanded: true,
+                          menuMaxHeight: 320,
+                          items: [
+                            DropdownMenuItem<String>(
+                              value: '__all__',
+                              child: Text(
+                                s.allCategories,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            ...KasaPackageType.values.map(
+                              (type) => DropdownMenuItem<String>(
+                                value: type.name,
+                                child: Text(
+                                  type.localizedName(s),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            if (val == null || val == '__all__') {
+                              controller.setCategory(null);
+                            } else {
+                              final matched = KasaPackageType.values.firstWhere(
+                                (e) => e.name == val,
+                              );
+                              controller.setCategory(matched);
+                            }
+                          },
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 2,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          key: const ValueKey('language_filter_dropdown'),
+                          value: state.selectedLanguageCode ?? '__all__',
+                          isExpanded: true,
+                          menuMaxHeight: 320,
+                          items: () {
+                            final seen = <String>{'__all__', 'global'};
+                            final list = <DropdownMenuItem<String>>[
+                              DropdownMenuItem<String>(
+                                value: '__all__',
+                                child: Text(
+                                  s.allLanguages,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              DropdownMenuItem<String>(
+                                value: 'global',
+                                child: Text(
+                                  s.globalLanguage,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ];
+
+                            for (final lang in state.availableLanguages) {
+                              if (!seen.add(lang.iso639_3)) continue;
+                              list.add(
+                                DropdownMenuItem<String>(
+                                  value: lang.iso639_3,
+                                  child: Text(
+                                    '${lang.iso639_3.toUpperCase()} • ${lang.name}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final selected = state.selectedLanguageCode;
+                            if (selected != null && seen.add(selected)) {
+                              list.add(
+                                DropdownMenuItem<String>(
+                                  value: selected,
+                                  child: Text(
+                                    selected.toUpperCase(),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              );
+                            }
+
+                            return list;
+                          }(),
+                          onChanged: (val) {
+                            if (val == null || val == '__all__') {
+                              controller.setLanguageFilter(null);
+                            } else {
+                              controller.setLanguageFilter(val);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -239,7 +240,28 @@ class SystemManagerScreen extends ConsumerWidget {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text(s.noPackagesFound),
+                  child: state.isFetchingKiwix
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(strokeWidth: 2.5),
+                            const SizedBox(height: 12),
+                            Text(
+                              ref.watch(kasaLanguageProvider) == KasaLanguage.tr
+                                  ? 'Canlı kaynaklar yükleniyor...'
+                                  : 'Loading live catalog...',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        )
+                      : Text(s.noPackagesFound),
                 ),
               ),
             )
@@ -266,105 +288,6 @@ class SystemManagerScreen extends ConsumerWidget {
             ),
         ],
       ),
-    );
-  }
-
-  Future<void> _openKiwixLanguagePicker(
-    BuildContext context,
-    SystemManagerState initialState,
-    SystemManagerController controller,
-    AppStrings s,
-  ) async {
-    controller.loadAllKiwixLanguages();
-    var query = '';
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            final langs = initialState.availableLanguages.where((lang) {
-              if (query.trim().isEmpty) return true;
-              final q = query.trim().toLowerCase();
-              return lang.name.toLowerCase().contains(q) ||
-                  lang.iso639_3.toLowerCase().contains(q);
-            }).toList();
-
-            return SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.72,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.moreLanguages,
-                            style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      onChanged: (v) => setSheetState(() => query = v),
-                      decoration: InputDecoration(
-                        hintText: s.searchLanguageHint,
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: langs.length,
-                      itemBuilder: (ctx, index) {
-                        final KiwixLanguageOption lang = langs[index];
-                        final selected =
-                            initialState.selectedLanguageCode == lang.iso639_3;
-                        return ListTile(
-                          title: Text(lang.name),
-                          subtitle: Text(
-                            lang.entryCount > 0
-                                ? '${lang.iso639_3.toUpperCase()} • ${lang.entryCount} ZIM'
-                                : lang.iso639_3.toUpperCase(),
-                          ),
-                          trailing: selected
-                              ? Icon(
-                                  Icons.check_rounded,
-                                  color: Theme.of(ctx).colorScheme.primary,
-                                )
-                              : null,
-                          onTap: () {
-                            controller.setLanguageFilter(lang.iso639_3);
-                            Navigator.of(ctx).pop();
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 
@@ -410,26 +333,40 @@ class _StorageSummaryCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.sd_storage_rounded, color: colorScheme.primary),
-                const SizedBox(width: 10),
+                Icon(
+                  Icons.sd_storage_rounded,
+                  size: 16,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  s.offlineStorageTitle,
+                  style: textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    s.offlineStorageTitle,
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    '• ${summary.installedCount}',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 Text(
                   formatBytes(summary.totalBytes),
-                  style: textTheme.titleMedium?.copyWith(
+                  style: textTheme.labelLarge?.copyWith(
+                    fontFamily: 'monospace',
                     color: colorScheme.primary,
                     fontWeight: FontWeight.w800,
                   ),
@@ -437,26 +374,17 @@ class _StorageSummaryCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
-              '${summary.installedCount} ${s.installedPackagesSummary}',
-              style: textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: 10,
+              runSpacing: 2,
               children: KasaPackageType.values.map((type) {
                 final bytes = summary.bytesByType[type] ?? 0;
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${type.localizedName(s)}: ${formatBytes(bytes)}',
-                    style: textTheme.labelSmall,
+                return Text(
+                  '${type.localizedName(s)}: ${formatBytes(bytes)}',
+                  style: textTheme.labelSmall?.copyWith(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 );
               }).toList(),
@@ -511,13 +439,20 @@ class _MarketPackageCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: colorScheme.primary.withValues(alpha: 0.16),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: colorScheme.primary.withValues(alpha: 0.3),
+                    ),
+                  ),
                   child: Icon(
                     _iconForType(package.type),
                     color: colorScheme.primary,
-                    size: 22,
+                    size: 20,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -525,13 +460,55 @@ class _MarketPackageCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        package.name,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            package.name,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          if (package.isMostStable)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    colorScheme.primary.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: colorScheme.primary
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.star_rounded,
+                                    size: 12,
+                                    color: colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    s.mostStableLabel,
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         '${package.type.localizedName(s)} • v${package.version} • ${package.formattedSize}',
                         style: textTheme.labelMedium?.copyWith(
@@ -545,9 +522,15 @@ class _MarketPackageCard extends StatelessWidget {
                 _MetaPill(label: package.languageBadge, accent: true),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(package.description, style: textTheme.bodyMedium),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            Text(
+              package.description,
+              style: textTheme.bodyMedium?.copyWith(
+                height: 1.38,
+                color: colorScheme.onSurface.withValues(alpha: 0.9),
+              ),
+            ),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 6,
               runSpacing: 6,
