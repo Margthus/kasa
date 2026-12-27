@@ -33,6 +33,31 @@ class _ZimReaderScreenState extends State<ZimReaderScreen> {
 
   static const _imageTapInjectionJs = '''
 (function() {
+  // Kiwix Wikipedia ana sayfasındaki "Kullanıcı:The other Kiwix guy/Landing" başlığını ve alt-sayfa bağlantısını gizle
+  try {
+    var kiwixMarker = /the other kiwix guy/i;
+    var candidates = document.querySelectorAll('h1, #firstHeading, #contentSub, .subpages, .mw-subpages, .pcs-edit-section-title, header');
+    for (var i = 0; i < candidates.length; i++) {
+      var node = candidates[i];
+      var txt = (node.innerText || node.textContent || '').trim();
+      if (kiwixMarker.test(txt) && txt.length < 180) {
+        node.style.display = 'none';
+      }
+    }
+    var links = document.querySelectorAll('a');
+    for (var j = 0; j < links.length; j++) {
+      var a = links[j];
+      if (kiwixMarker.test(a.textContent || '')) {
+        var parent = a.parentElement;
+        if (parent && (parent.innerText || '').trim().length < 120) {
+          parent.style.display = 'none';
+        } else {
+          a.style.display = 'none';
+        }
+      }
+    }
+  } catch (_) {}
+
   if (window.__kasaImgHooked) return;
   window.__kasaImgHooked = true;
   document.addEventListener('click', function(e) {
