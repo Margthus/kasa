@@ -32,10 +32,12 @@ class ResumableDownloadService {
   }
 
   /// Dosyayı indirir; varsa yarım kalmış `.part` (veya paralel `.part.N`) üzerinden devam eder.
+  /// [mirrorUrls] verilirse 4 paralel parça tüm aynalara dağıtılarak hız artırılır.
   Future<File> downloadWithResume({
     required String id,
     required Uri url,
     required File destinationFile,
+    List<Uri> mirrorUrls = const [],
     String expectedSha256 = '',
     void Function(int downloadedBytes, int totalBytes, double bytesPerSecond)?
         onProgress,
@@ -47,18 +49,20 @@ class ResumableDownloadService {
     final partFile = File('${destinationFile.path}.part');
     await destinationFile.parent.create(recursive: true);
 
+    final mirrors = mirrorUrls.isNotEmpty ? mirrorUrls : <Uri>[url];
+
     try {
       // Tekil .part dosyası zaten varsa tek akışlı devam et.
       final hasSinglePart =
           await partFile.exists() && await partFile.length() > 0;
 
       if (!hasSinglePart && parallelConnections > 1) {
-        final probe = await _probeRangeSupport(url);
+        final probe = await _probeRangeSupport(mirrors.first);
         if (probe != null &&
             probe.supportsRange &&
             probe.contentLength >= parallelThresholdBytes) {
           await _downloadParallel(
-            url: url,
+            mirrors: mirrors,
             partFile: partFile,
             totalBytes: probe.contentLength,
             control: control,
@@ -66,7 +70,7 @@ class ResumableDownloadService {
           );
         } else {
           await _downloadSingleStream(
-            url: url,
+            url: mirrors.first,
             partFile: partFile,
             control: control,
             onProgress: onProgress,
@@ -74,7 +78,7 @@ class ResumableDownloadService {
         }
       } else {
         await _downloadSingleStream(
-          url: url,
+          url: mirrors.first,
           partFile: partFile,
           control: control,
           onProgress: onProgress,
@@ -148,7 +152,7 @@ class ResumableDownloadService {
   }
 
   Future<void> _downloadParallel({
-    required Uri url,
+    required List<Uri> mirrors,
     required File partFile,
     required int totalBytes,
     required _ActiveDownloadControl control,
@@ -186,12 +190,19 @@ class ResumableDownloadService {
 
       if (segmentProgress[i] >= expectedLen) continue;
 
+      // Her segmenti farklı bir aynaya dağıt; hata olursa diğer aynalara geç (failover).
+      final orderedMirrors = <Uri>[
+        for (var m = 0; m < mirrors.length; m++)
+          mirrors[(i + m) % mirrors.length],
+      ];
+
       futures.add(
-        _downloadSegment(
-          url: url,
+        _downloadSegmentWithFailover(
+          mirrors: orderedMirrors,
           segmentFile: segFile,
-          rangeStart: start + segmentProgress[i],
+          segmentStart: start,
           rangeEnd: end,
+          initialSegmentBytes: segmentProgress[i],
           control: control,
           onBytes: (delta) {
             segmentProgress[i] += delta;
@@ -224,6 +235,43 @@ class ResumableDownloadService {
       if (await seg.exists()) {
         await seg.delete();
       }
+    }
+  }
+
+  Future<void> _downloadSegmentWithFailover({
+    required List<Uri> mirrors,
+    required File segmentFile,
+    required int segmentStart,
+    required int rangeEnd,
+    required int initialSegmentBytes,
+    required _ActiveDownloadControl control,
+    required void Function(int deltaBytes) onBytes,
+  }) async {
+    Object? lastError;
+    var currentOffset = initialSegmentBytes;
+
+    for (final mirror in mirrors) {
+      if (control.isPaused || control.isCancelled) return;
+      try {
+        await _downloadSegment(
+          url: mirror,
+          segmentFile: segmentFile,
+          rangeStart: segmentStart + currentOffset,
+          rangeEnd: rangeEnd,
+          control: control,
+          onBytes: (delta) {
+            currentOffset += delta;
+            onBytes(delta);
+          },
+        );
+        return;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    if (lastError != null) {
+      throw lastError;
     }
   }
 

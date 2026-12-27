@@ -110,15 +110,17 @@ void main() {
     expect(deMini.fileName, 'wikipedia_de_all_mini_2026-11.zim');
   });
 
-  test('parses Kiwix .meta4 Metalink XML for best mirror URL and SHA-256', () {
+  test('parses Kiwix .meta4 Metalink XML prioritizing wikimedia CDN and returning all mirrors',
+      () {
     const sampleMeta4 = '''
 <?xml version="1.0" encoding="UTF-8"?>
 <metalink xmlns="urn:ietf:params:xml:ns:metalink">
   <file name="wikipedia_tr_all_maxi_2026-11.zim">
     <size>7516192768</size>
     <hash type="sha-256">abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789</hash>
-    <url priority="2">https://mirror2.kiwix.org/wikipedia_tr_all_maxi_2026-11.zim</url>
-    <url priority="1">https://mirror1.kiwix.org/wikipedia_tr_all_maxi_2026-11.zim</url>
+    <url priority="1">https://ftp.nluug.nl/wikipedia_tr_all_maxi_2026-11.zim</url>
+    <url priority="4">https://dumps.wikimedia.org/kiwix/wikipedia_tr_all_maxi_2026-11.zim</url>
+    <url priority="2">https://mirror.download.kiwix.org/wikipedia_tr_all_maxi_2026-11.zim</url>
   </file>
 </metalink>
 ''';
@@ -130,7 +132,12 @@ void main() {
 
     expect(
       resolved.directUrl.toString(),
-      'https://mirror1.kiwix.org/wikipedia_tr_all_maxi_2026-11.zim',
+      'https://dumps.wikimedia.org/kiwix/wikipedia_tr_all_maxi_2026-11.zim',
+    );
+    expect(resolved.mirrorUrls, hasLength(3));
+    expect(
+      resolved.mirrorUrls[1].toString(),
+      'https://ftp.nluug.nl/wikipedia_tr_all_maxi_2026-11.zim',
     );
     expect(
       resolved.sha256,

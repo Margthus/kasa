@@ -17,15 +17,17 @@ class KiwixLanguageOption {
   final int entryCount;
 }
 
-/// `.meta4` Metalink dosyasından çözümlenen doğrudan indirme URL'si ve SHA-256 özeti.
+/// `.meta4` Metalink dosyasından çözümlenen tüm ayna URL'leri ve SHA-256 özeti.
 class ResolvedMetalink {
   const ResolvedMetalink({
     required this.directUrl,
+    this.mirrorUrls = const [],
     this.sha256 = '',
     this.sizeBytes,
   });
 
   final Uri directUrl;
+  final List<Uri> mirrorUrls;
   final String sha256;
   final int? sizeBytes;
 }
@@ -286,7 +288,8 @@ class KiwixOpdsService {
     }
   }
 
-  /// `.meta4` Metalink XML gövdesinden doğrudan `.zim` URL'sini ve `sha-256` özetini ayıklar.
+  /// `.meta4` Metalink XML gövdesinden tüm HTTP/HTTPS ayna URL'lerini ve `sha-256` özetini ayıklar.
+  /// Hızlı Wikimedia CDN (`dumps.wikimedia.org`) varsa en başa alınır.
   ResolvedMetalink parseMetalinkXml(
     String meta4Xml, {
     required Uri fallbackUri,
@@ -304,18 +307,33 @@ class KiwixOpdsService {
 
     final urlElements = doc.findAllElements('url').toList();
     urlElements.sort((a, b) {
+      final aText = a.innerText.trim();
+      final bText = b.innerText.trim();
+      final aWiki = aText.contains('dumps.wikimedia.org') ? 0 : 1;
+      final bWiki = bText.contains('dumps.wikimedia.org') ? 0 : 1;
+      if (aWiki != bWiki) return aWiki.compareTo(bWiki);
+
       final pa = int.tryParse(a.getAttribute('priority') ?? '999') ?? 999;
       final pb = int.tryParse(b.getAttribute('priority') ?? '999') ?? 999;
       return pa.compareTo(pb);
     });
 
-    final bestUrlText = urlElements.firstOrNull?.innerText.trim();
-    final directUri = (bestUrlText != null && bestUrlText.isNotEmpty)
-        ? Uri.parse(bestUrlText)
-        : fallbackUri;
+    final mirrors = <Uri>[];
+    for (final el in urlElements) {
+      final raw = el.innerText.trim();
+      final uri = Uri.tryParse(raw);
+      if (uri != null &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          !mirrors.contains(uri)) {
+        mirrors.add(uri);
+      }
+    }
+
+    final directUri = mirrors.isNotEmpty ? mirrors.first : fallbackUri;
 
     return ResolvedMetalink(
       directUrl: directUri,
+      mirrorUrls: mirrors.isNotEmpty ? mirrors : [directUri],
       sha256: sha256Hash,
       sizeBytes: sizeBytes,
     );

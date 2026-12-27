@@ -299,13 +299,25 @@ class SystemManagerController extends Notifier<SystemManagerState> {
 
     try {
       var targetUri = Uri.parse(pkg.downloadUrl);
+      var mirrorUrls = <Uri>[];
       var expectedSha256 = pkg.sha256;
 
-      // Kiwix `.meta4` Metalink dosyasıysa doğrudan ayna URL'sini ve resmi SHA-256'yı çöz.
+      // Kiwix `.meta4` veya `.zim` (kiwix.org) bağlantılarından tüm aynaları ve SHA-256'yı çöz.
+      final Uri? meta4Uri;
       if (pkg.downloadUrl.endsWith('.meta4')) {
+        meta4Uri = targetUri;
+      } else if (targetUri.host.contains('kiwix.org') &&
+          pkg.downloadUrl.endsWith('.zim')) {
+        meta4Uri = Uri.parse('${pkg.downloadUrl}.meta4');
+      } else {
+        meta4Uri = null;
+      }
+
+      if (meta4Uri != null) {
         final resolved =
-            await ref.read(kiwixOpdsServiceProvider).resolveMetalink(targetUri);
+            await ref.read(kiwixOpdsServiceProvider).resolveMetalink(meta4Uri);
         targetUri = resolved.directUrl;
+        mirrorUrls = resolved.mirrorUrls;
         if (resolved.sha256.isNotEmpty) {
           expectedSha256 = resolved.sha256;
         }
@@ -314,6 +326,7 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       final downloadedFile = await downloader.downloadWithResume(
         id: pkg.id,
         url: targetUri,
+        mirrorUrls: mirrorUrls,
         destinationFile: destination,
         expectedSha256: expectedSha256,
         onProgress: (downloaded, total, bytesPerSecond) {

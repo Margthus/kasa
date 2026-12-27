@@ -104,6 +104,53 @@ void main() {
     }
   });
 
+  test('distributes segments across multiple mirrors with failover', () async {
+    final secondServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var secondServerHits = 0;
+    secondServer.listen((HttpRequest request) async {
+      secondServerHits++;
+      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+      final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
+      if (rangeHeader != null && rangeHeader.startsWith('bytes=')) {
+        final rangeSpec = rangeHeader.substring('bytes='.length).split('-');
+        final start = int.parse(rangeSpec[0]);
+        final end = int.parse(rangeSpec[1]);
+        final slice = payloadBytes.sublist(start, end + 1);
+        request.response.statusCode = HttpStatus.partialContent;
+        request.response.headers.contentLength = slice.length;
+        request.response.add(slice);
+      } else {
+        request.response.statusCode = HttpStatus.ok;
+        request.response.add(payloadBytes);
+      }
+      await request.response.close();
+    });
+
+    final multiMirrorService = ResumableDownloadService(
+      parallelConnections: 4,
+      parallelThresholdBytes: 1024,
+    );
+    try {
+      final dest = File(p.join(tempDir.path, 'multi_mirror.bin'));
+      final m1 = Uri.parse('http://127.0.0.1:${server.port}/multi.bin');
+      final m2 = Uri.parse('http://127.0.0.1:${secondServer.port}/multi.bin');
+
+      final result = await multiMirrorService.downloadWithResume(
+        id: 'test-multi-mirror',
+        url: m1,
+        mirrorUrls: [m1, m2],
+        destinationFile: dest,
+        expectedSha256: payloadSha256,
+      );
+
+      expect(secondServerHits, greaterThan(0));
+      expect(await result.readAsBytes(), equals(payloadBytes));
+    } finally {
+      multiMirrorService.dispose();
+      await secondServer.close(force: true);
+    }
+  });
+
   test('resumes partial download using HTTP Range header', () async {
     final dest = File(p.join(tempDir.path, 'resumed.bin'));
     final partFile = File('${dest.path}.part');
