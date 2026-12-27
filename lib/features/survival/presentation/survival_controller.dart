@@ -15,6 +15,7 @@ final survivalRepositoryProvider =
     final db = await ref.watch(appDatabaseProvider.future);
     final paths = await ref.watch(storagePathsProvider.future);
     final repo = SurvivalRepository(db: db);
+    await repo.purgeLegacyPacks(paths.survivalDir);
     await repo.scanAndImportDirectory(paths.survivalDir);
     return repo;
   } catch (_) {

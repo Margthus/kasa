@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/search/search_query_helper.dart';
@@ -14,6 +15,55 @@ class SurvivalRepository {
   final AppDatabase db;
 
   static const _ftsSourceType = 'survival_guide';
+
+  static const _legacyPackIds = <String>[
+    'survival-core-tr',
+    'survival-wilderness-tr',
+    'survival-core-en',
+  ];
+
+  static const _legacySlugs = <String>[
+    'deprem-ani-ve-sonrasi',
+    'ciddi-kanama-kontrolu',
+    'su-aritma-yontemleri',
+    'hipotermi-ve-barinma',
+    'acil-haberlesme-ve-sos',
+    'dogada-yon-bulma',
+    'guvenli-ates-yakma',
+    'earthquake-protocol-en',
+    'bleeding-control-en',
+    'water-purification-en',
+  ];
+
+  /// Eski sürümlerde indirilen yerleşik JSON Survival paketlerini diskten,
+  /// SQLite `survival_guides`, `installed_packages` ve FTS5 indeksinden tamamen siler.
+  Future<void> purgeLegacyPacks(Directory survivalDir) async {
+    if (await survivalDir.exists()) {
+      for (final id in _legacyPackIds) {
+        final file = File(p.join(survivalDir.path, '$id.json'));
+        if (await file.exists()) {
+          try {
+            await file.delete();
+          } catch (_) {}
+        }
+      }
+    }
+
+    await (db.delete(db.survivalGuides)
+          ..where((t) => t.slug.isIn(_legacySlugs)))
+        .go();
+
+    await (db.delete(db.installedPackages)
+          ..where((t) => t.id.isIn(_legacyPackIds)))
+        .go();
+
+    for (final slug in _legacySlugs) {
+      await db.customStatement(
+        'DELETE FROM kasa_search_fts WHERE source_type = ? AND source_id = ?',
+        [_ftsSourceType, slug],
+      );
+    }
+  }
 
   /// JSON formatındaki bir Survival rehber paketini içe aktarır ve FTS5'e indeksler.
   ///
