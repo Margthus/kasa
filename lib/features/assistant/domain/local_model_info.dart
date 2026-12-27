@@ -55,9 +55,10 @@ class DeviceGpuSummary {
   final int recommendedGpuLayers;
 
   String get displayBadge {
-    final accel = vulkanSupported && recommendedGpuLayers > 0
+    final isMali = gpuName.toLowerCase().contains('mali');
+    final accel = vulkanSupported && recommendedGpuLayers > 0 && !isMali
         ? 'Vulkan ($gpuName)'
-        : 'CPU (ARM64)';
+        : 'CPU ARM64 NEON (6T)';
     return '$accel • Boş RAM: $freeRamMb MB';
   }
 }

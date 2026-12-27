@@ -35,8 +35,8 @@ class LocalLlmService {
 
   Future<void> loadModel({
     required String modelPath,
-    int threads = 4,
-    int contextSize = 2048,
+    int? threads,
+    int contextSize = 1536,
     int? gpuLayers,
   }) async {
     if (!isSupported) {
@@ -48,17 +48,19 @@ class LocalLlmService {
       await unloadModel();
     }
 
-    var layers = gpuLayers ?? 0;
-    if (gpuLayers == null) {
-      final gpu = await detectGpu();
-      layers = gpu?.recommendedGpuLayers ?? 0;
-    }
+    final gpu = await detectGpu();
+    final isMali = gpu != null && gpu.gpuName.toLowerCase().contains('mali');
+
+    // Giriş seviyesi Mali GPU'larda Vulkan yerine 6-thread ARM64 NEON CPU 2-3x daha hızlıdır.
+    final resolvedLayers =
+        gpuLayers ?? (isMali ? 0 : (gpu?.recommendedGpuLayers ?? 0));
+    final resolvedThreads = threads ?? (resolvedLayers == 0 ? 6 : 4);
 
     await ctrl.loadModel(
       modelPath: modelPath,
-      threads: threads,
+      threads: resolvedThreads,
       contextSize: contextSize,
-      gpuLayers: layers,
+      gpuLayers: resolvedLayers,
     );
     _loadedModelPath = modelPath;
   }

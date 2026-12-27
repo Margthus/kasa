@@ -80,11 +80,11 @@ class OfflineRagService {
   }
 
   /// Kullanıcı sorusu için en alakalı çevrimdışı KASA kaynaklarını bulur ve
-  /// 2048-context mobil GGUF modellerine uygun kompakt sistem istemini oluşturur.
+  /// hızlı prompt işleme için kompakt sistem istemini oluşturur.
   Future<RagContext> retrieve(
     String userQuestion, {
-    int maxSources = 3,
-    int maxTotalChars = 1400,
+    int maxSources = 2,
+    int maxTotalChars = 800,
   }) async {
     final ftsQuery = buildSafeFtsQuery(userQuestion);
     if (ftsQuery.isEmpty) {
