@@ -75,6 +75,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
           ];
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const Text('Offline Maps'),
         actions: [
@@ -283,96 +284,38 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
     required double latitude,
     required double longitude,
   }) async {
-    final nameCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    var selectedCategory = WaypointCategory.meetingPoint;
-
-    final saved = await showDialog<bool>(
+    final result = await showDialog<_WaypointDraft>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Nokta Kaydet (Waypoint)'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}',
-                  style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
-                        color: Theme.of(ctx).colorScheme.primary,
-                      ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nokta Adı (örn: Su Kaynağı, Toplanma Alanı)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: WaypointCategory.values.map((cat) {
-                    return ChoiceChip(
-                      label: Text(cat.label),
-                      selected: selectedCategory == cat,
-                      onSelected: (_) =>
-                          setDialogState(() => selectedCategory = cat),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Not (opsiyonel)'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Vazgeç'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Kaydet'),
-            ),
-          ],
-        ),
+      builder: (ctx) => _AddWaypointDialog(
+        latitude: latitude,
+        longitude: longitude,
       ),
     );
 
-    if (saved == true) {
-      final currentCount = ref.read(mapsControllerProvider).waypoints.length;
-      final finalName = nameCtrl.text.trim().isNotEmpty
-          ? nameCtrl.text.trim()
-          : '${selectedCategory.label} #${currentCount + 1}';
+    if (result == null) return;
 
-      final error = await controller.addWaypoint(
-        name: finalName,
-        category: selectedCategory.label,
-        latitude: latitude,
-        longitude: longitude,
-        notes: notesCtrl.text,
-      );
+    final currentCount = ref.read(mapsControllerProvider).waypoints.length;
+    final finalName = result.name.isNotEmpty
+        ? result.name
+        : '${result.category.label} #${currentCount + 1}';
 
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error ?? 'Nokta kaydedildi: $finalName',
-            ),
+    final error = await controller.addWaypoint(
+      name: finalName,
+      category: result.category.label,
+      latitude: latitude,
+      longitude: longitude,
+      notes: result.notes,
+    );
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error ?? 'Nokta kaydedildi: $finalName',
           ),
-        );
-      }
+        ),
+      );
     }
-
-    nameCtrl.dispose();
-    notesCtrl.dispose();
   }
 
   Future<void> _openWaypointsSheet(
@@ -531,6 +474,109 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WaypointDraft {
+  const _WaypointDraft({
+    required this.name,
+    required this.category,
+    required this.notes,
+  });
+
+  final String name;
+  final WaypointCategory category;
+  final String notes;
+}
+
+class _AddWaypointDialog extends StatefulWidget {
+  const _AddWaypointDialog({
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  State<_AddWaypointDialog> createState() => _AddWaypointDialogState();
+}
+
+class _AddWaypointDialogState extends State<_AddWaypointDialog> {
+  final _nameCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  var _selectedCategory = WaypointCategory.meetingPoint;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nokta Kaydet (Waypoint)'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${widget.latitude.toStringAsFixed(5)}, ${widget.longitude.toStringAsFixed(5)}',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _nameCtrl,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Nokta Adı (örn: Su Kaynağı, Toplanma Alanı)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: WaypointCategory.values.map((cat) {
+                return ChoiceChip(
+                  label: Text(cat.label),
+                  selected: _selectedCategory == cat,
+                  onSelected: (_) => setState(() => _selectedCategory = cat),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Not (opsiyonel)'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Vazgeç'),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.of(context).pop(
+              _WaypointDraft(
+                name: _nameCtrl.text.trim(),
+                category: _selectedCategory,
+                notes: _notesCtrl.text.trim(),
+              ),
+            );
+          },
+          child: const Text('Kaydet'),
+        ),
+      ],
     );
   }
 }
