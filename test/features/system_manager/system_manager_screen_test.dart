@@ -23,6 +23,7 @@ class _FakeKiwixOpdsService extends KiwixOpdsService {
     int count = 40,
     int start = 0,
     KasaPackageType targetType = KasaPackageType.knowledgeZim,
+    String? preferredLanguageCode,
   }) async {
     return const [
       MarketPackage(
@@ -71,6 +72,27 @@ class _FakeKiwixOpdsService extends KiwixOpdsService {
         downloadUrl: 'https://download.kiwix.org/zim/other/ready.gov_en_all.zim',
         fileName: 'ready.gov_en_all.zim',
         tags: ['Kiwix', 'Survival', 'ZIM'],
+      ),
+    ];
+  }
+
+  @override
+  Future<List<MarketPackage>> fetchVideoEntries({
+    List<String>? iso639_3Languages,
+  }) async {
+    return const [
+      MarketPackage(
+        id: 'kiwix-ted-microbes',
+        name: 'A collection of TED videos about microbes',
+        description: 'TED Talks offline video archive',
+        type: KasaPackageType.videoArchive,
+        languageCode: 'eng',
+        version: '2026-08',
+        sizeBytes: 540000000,
+        sha256: '',
+        downloadUrl: 'https://download.kiwix.org/zim/ted/ted_en_microbes.zim',
+        fileName: 'ted_en_microbes.zim',
+        tags: ['Video', 'Kiwix', 'ted'],
       ),
     ];
   }
@@ -134,14 +156,36 @@ void main() {
     expect(find.text('Vikipedi Türkçe (Mini)'), findsOneWidget);
     expect(find.text('Wikipedia English (Maxi)'), findsOneWidget);
 
-    // İngilizce dil filtresine geç (ISO 639-3: ENG)
+    // Aramalı dil seçiciyi aç ve 'eng' arayarak İngilizce'yi seç
     await tester.tap(find.byKey(const ValueKey('language_filter_dropdown')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('language_search_field')),
+      'eng',
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('ENG • English').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Wikipedia English (Maxi)'), findsOneWidget);
     expect(find.text('Vikipedi Türkçe (Mini)'), findsNothing);
+
+    // Videolar kategorisine geç ve TED video arşivini doğrula
+    await tester.tap(find.byKey(const ValueKey('category_filter_dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Videolar').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('A collection of TED videos about microbes'),
+      findsOneWidget,
+    );
+
+    // Boyuta göre sıralama menüsünü doğrula
+    await tester.tap(find.byKey(const ValueKey('sort_order_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Boyut: Küçükten Büyüğe').last);
+    await tester.pumpAndSettle();
 
     // Haritalar kategorisine geç ve Türkiye canlı haritasını doğrula
     await tester.tap(find.byKey(const ValueKey('language_filter_dropdown')));

@@ -29,6 +29,7 @@ class StoragePaths {
     return switch (type) {
       KasaPackageType.aiModel => modelsDir,
       KasaPackageType.knowledgeZim => zimDir,
+      KasaPackageType.videoArchive => zimDir,
       KasaPackageType.offlineMap => mapsDir,
       KasaPackageType.survivalPack => survivalDir,
     };

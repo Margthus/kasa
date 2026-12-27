@@ -162,6 +162,7 @@ class KiwixOpdsService {
     int count = 40,
     int start = 0,
     KasaPackageType targetType = KasaPackageType.knowledgeZim,
+    String? preferredLanguageCode,
   }) async {
     final uri = buildEntriesUri(
       iso639_3Languages: iso639_3Languages,
@@ -182,7 +183,11 @@ class KiwixOpdsService {
           'Kiwix kataloğu alınamadı (HTTP ${response.statusCode})',
         );
       }
-      return parseOpdsXml(response.body, targetType: targetType);
+      return parseOpdsXml(
+        response.body,
+        targetType: targetType,
+        preferredLanguageCode: preferredLanguageCode,
+      );
     } finally {
       if (_externalClient == null) {
         client.close();
@@ -191,29 +196,36 @@ class KiwixOpdsService {
   }
 
   /// Resmi Kiwix acil durum, afet, tıp ve hayatta kalma ZIM arşivlerini
-  /// (`Ready.gov`, `Post Disaster Resource Library`, `Medicine`, `Survival`)
-  /// canlı olarak çeker ve tekilleştirir.
+  /// (`Ready.gov`, `Post Disaster Resource Library`, `WikiMed`, `Medicine`, `Survival`)
+  /// seçili dilde canlı olarak çeker ve tekilleştirir.
   Future<List<MarketPackage>> fetchSurvivalEntries({
     List<String>? iso639_3Languages,
   }) async {
-    const queries = ['disaster', 'medicine', 'survival', 'first aid'];
     final byId = <String, MarketPackage>{};
+    final requestedLang =
+        (iso639_3Languages != null && iso639_3Languages.length == 1)
+            ? iso639_3Languages.first.toLowerCase()
+            : null;
 
-    final results = await Future.wait(
-      queries.map((q) async {
-        try {
-          return await fetchEntries(
-            iso639_3Languages: iso639_3Languages,
-            query: q,
-            count: 15,
-            targetType: KasaPackageType.survivalPack,
-          );
-        } catch (_) {
-          return const <MarketPackage>[];
-        }
-      }),
-    );
+    final futures = <Future<List<MarketPackage>>>[
+      fetchEntries(
+        iso639_3Languages: iso639_3Languages,
+        category: 'medicine',
+        count: 15,
+        targetType: KasaPackageType.survivalPack,
+        preferredLanguageCode: requestedLang,
+      ).catchError((_) => const <MarketPackage>[]),
+      for (final q in const ['wikimed', 'disaster', 'medicine', 'survival', 'first aid'])
+        fetchEntries(
+          iso639_3Languages: iso639_3Languages,
+          query: q,
+          count: 12,
+          targetType: KasaPackageType.survivalPack,
+          preferredLanguageCode: requestedLang,
+        ).catchError((_) => const <MarketPackage>[]),
+    ];
 
+    final results = await Future.wait(futures);
     for (final list in results) {
       for (final pkg in list) {
         byId.putIfAbsent(pkg.id, () => pkg);
@@ -222,11 +234,85 @@ class KiwixOpdsService {
     return byId.values.toList();
   }
 
+  /// Kiwix OPDS v2'den çevrimdışı video ZIM arşivlerini (TED, YouTube, Khan Academy vb.) çeker.
+  Future<List<MarketPackage>> fetchVideoEntries({
+    List<String>? iso639_3Languages,
+  }) async {
+    final requestedLang =
+        (iso639_3Languages != null && iso639_3Languages.length == 1)
+            ? iso639_3Languages.first.toLowerCase()
+            : null;
+    final byId = <String, MarketPackage>{};
+
+    final futures = <Future<List<MarketPackage>>>[
+      fetchEntries(
+        iso639_3Languages: iso639_3Languages,
+        category: 'ted',
+        count: 20,
+        targetType: KasaPackageType.videoArchive,
+        preferredLanguageCode: requestedLang,
+      ).catchError((_) => const <MarketPackage>[]),
+      fetchEntries(
+        iso639_3Languages: iso639_3Languages,
+        query: 'youtube',
+        count: 15,
+        targetType: KasaPackageType.videoArchive,
+        preferredLanguageCode: requestedLang,
+      ).catchError((_) => const <MarketPackage>[]),
+    ];
+
+    final results = await Future.wait(futures);
+    for (final list in results) {
+      for (final pkg in list) {
+        byId.putIfAbsent(pkg.id, () => pkg);
+      }
+    }
+    return byId.values.toList();
+  }
+
+  static bool _isVideoArchive({
+    required String title,
+    required String summary,
+    required String category,
+    required String fileName,
+  }) {
+    final catLower = category.toLowerCase();
+    final fileLower = fileName.toLowerCase();
+    final titleLower = title.toLowerCase();
+    final summaryLower = summary.toLowerCase();
+
+    if (catLower == 'ted' ||
+        catLower == 'youtube' ||
+        catLower == 'videos' ||
+        catLower == 'video') {
+      return true;
+    }
+    if (fileLower.startsWith('ted_') ||
+        fileLower.contains('youtube') ||
+        fileLower.contains('khanacademy') ||
+        fileLower.contains('_video') ||
+        fileLower.contains('crashcourse') ||
+        fileLower.contains('3blue1brown') ||
+        fileLower.contains('kurzgesagt') ||
+        fileLower.contains('veritasium')) {
+      return true;
+    }
+    if (titleLower.contains('ted video') ||
+        titleLower.contains('ted talk') ||
+        titleLower.contains('youtube') ||
+        summaryLower.contains('ted videos') ||
+        summaryLower.contains('youtube channel')) {
+      return true;
+    }
+    return false;
+  }
+
   /// Kiwix OPDS Atom XML çıktısını [MarketPackage] listesine dönüştürür.
   /// `languageCode` doğrudan ISO 639-3 (`tur`, `eng`, `deu`, `jpn`, ...) olarak saklanır.
   List<MarketPackage> parseOpdsXml(
     String xmlBody, {
     KasaPackageType targetType = KasaPackageType.knowledgeZim,
+    String? preferredLanguageCode,
   }) {
     final document = XmlDocument.parse(xmlBody);
     final entries = document.findAllElements('entry');
@@ -249,11 +335,15 @@ class KiwixOpdsService {
 
       final rawTitle = _childText(entry, 'title') ?? 'Kiwix Archive';
       final summary = _childText(entry, 'summary') ?? '';
-      final rawLang = (_childText(entry, 'language') ?? 'eng')
+      final langList = (_childText(entry, 'language') ?? 'eng')
           .split(',')
-          .first
-          .trim()
-          .toLowerCase();
+          .map((e) => e.trim().toLowerCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      final rawLang = (preferredLanguageCode != null &&
+              langList.contains(preferredLanguageCode))
+          ? preferredLanguageCode
+          : (langList.isNotEmpty ? langList.first : 'global');
 
       final flavour = (_childText(entry, 'flavour') ?? '').trim();
       final category = (_childText(entry, 'category') ?? '').trim();
@@ -271,8 +361,20 @@ class KiwixOpdsService {
 
       final displayTitle = _formatTitleWithFlavour(rawTitle, flavour);
 
+      final isVideo = targetType == KasaPackageType.videoArchive ||
+          (targetType == KasaPackageType.knowledgeZim &&
+              _isVideoArchive(
+                title: rawTitle,
+                summary: summary,
+                category: category,
+                fileName: fileName,
+              ));
+
+      final resolvedType =
+          isVideo ? KasaPackageType.videoArchive : targetType;
+
       final tags = <String>[
-        'ZIM',
+        if (isVideo) 'Video' else 'ZIM',
         'Kiwix',
         if (flavour.isNotEmpty) _formatFlavourTag(flavour),
         if (category.isNotEmpty) category,
@@ -285,7 +387,7 @@ class KiwixOpdsService {
           description: summary.isNotEmpty
               ? summary
               : 'Kiwix offline ZIM archive ($fileName)',
-          type: targetType,
+          type: resolvedType,
           languageCode: rawLang.isEmpty ? 'global' : rawLang,
           version: version,
           sizeBytes: sizeBytes,

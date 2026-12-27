@@ -79,6 +79,7 @@ extension KasaPackageTypeLabel on KasaPackageType {
   String localizedName(AppStrings s) => switch (this) {
         KasaPackageType.aiModel => s.catAiModels,
         KasaPackageType.knowledgeZim => s.catKnowledge,
+        KasaPackageType.videoArchive => s.catVideos,
         KasaPackageType.offlineMap => s.catMaps,
         KasaPackageType.survivalPack => s.catSurvival,
       };

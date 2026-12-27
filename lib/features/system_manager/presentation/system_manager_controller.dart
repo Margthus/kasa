@@ -61,6 +61,12 @@ final resumableDownloadServiceProvider = Provider<ResumableDownloadService>(
   },
 );
 
+enum PackageSortOrder {
+  defaultOrder,
+  sizeAsc,
+  sizeDesc,
+}
+
 class SystemManagerState {
   const SystemManagerState({
     required this.catalog,
@@ -68,6 +74,7 @@ class SystemManagerState {
     this.hasLiveLanguages = false,
     this.selectedCategory,
     this.selectedLanguageCode,
+    this.sortOrder = PackageSortOrder.defaultOrder,
     this.searchQuery = '',
     this.downloads = const {},
     this.storageSummary = StorageSummary.empty,
@@ -82,6 +89,7 @@ class SystemManagerState {
   final bool hasLiveLanguages;
   final KasaPackageType? selectedCategory;
   final String? selectedLanguageCode;
+  final PackageSortOrder sortOrder;
   final String searchQuery;
   final Map<String, PackageDownloadState> downloads;
   final StorageSummary storageSummary;
@@ -100,7 +108,7 @@ class SystemManagerState {
       );
     }
 
-    final exact = catalog.where((pkg) {
+    var result = catalog.where((pkg) {
       if (selectedCategory != null && pkg.type != selectedCategory) {
         return false;
       }
@@ -111,22 +119,29 @@ class SystemManagerState {
       return matchesQuery(pkg);
     }).toList();
 
-    // Seçili dilde özel harita veya survival paketi yoksa global/evrensel paketleri yedek olarak göster.
-    if (exact.isEmpty &&
+    // Seçili dilde özel harita yoksa global haritaları yedek olarak göster;
+    // Survival, Video ve Bilgi Arşivi her zaman seçili dile göre kesin filtrelenir.
+    if (result.isEmpty &&
         selectedLanguageCode != null &&
         selectedLanguageCode != 'global' &&
-        (selectedCategory == KasaPackageType.offlineMap ||
-            selectedCategory == KasaPackageType.survivalPack)) {
-      return catalog.where((pkg) {
-        if (pkg.type != selectedCategory) return false;
-        final isFallbackLang = pkg.languageCode == 'global' ||
-            (selectedCategory == KasaPackageType.survivalPack &&
-                pkg.languageCode == 'eng');
-        return isFallbackLang && matchesQuery(pkg);
+        selectedCategory == KasaPackageType.offlineMap) {
+      result = catalog.where((pkg) {
+        return pkg.type == KasaPackageType.offlineMap &&
+            pkg.languageCode == 'global' &&
+            matchesQuery(pkg);
       }).toList();
     }
 
-    return exact;
+    switch (sortOrder) {
+      case PackageSortOrder.sizeAsc:
+        result.sort((a, b) => a.sizeBytes.compareTo(b.sizeBytes));
+      case PackageSortOrder.sizeDesc:
+        result.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
+      case PackageSortOrder.defaultOrder:
+        break;
+    }
+
+    return result;
   }
 
   PackageDownloadState stateFor(MarketPackage pkg) {
@@ -145,6 +160,7 @@ class SystemManagerState {
     bool clearCategory = false,
     String? selectedLanguageCode,
     bool clearLanguage = false,
+    PackageSortOrder? sortOrder,
     String? searchQuery,
     Map<String, PackageDownloadState>? downloads,
     StorageSummary? storageSummary,
@@ -163,6 +179,7 @@ class SystemManagerState {
       selectedLanguageCode: clearLanguage
           ? null
           : (selectedLanguageCode ?? this.selectedLanguageCode),
+      sortOrder: sortOrder ?? this.sortOrder,
       searchQuery: searchQuery ?? this.searchQuery,
       downloads: downloads ?? this.downloads,
       storageSummary: storageSummary ?? this.storageSummary,
@@ -177,6 +194,7 @@ class SystemManagerState {
 class SystemManagerController extends Notifier<SystemManagerState> {
   StreamSubscription<TorrentProgressEvent>? _torrentSub;
   final Set<String> _syncedLanguageKeys = <String>{};
+  final Set<String> _inFlightLanguageKeys = <String>{};
   bool _hasLoadedWorldMaps = false;
 
   @override
@@ -199,9 +217,14 @@ class SystemManagerController extends Notifier<SystemManagerState> {
   }
 
   Future<void> _autoSyncKiwixForKey(String langKey) async {
-    if (_syncedLanguageKeys.contains(langKey)) return;
-    _syncedLanguageKeys.add(langKey);
-    await syncKiwixCatalog(silent: true, languageOverride: langKey == '__all__' ? null : langKey);
+    if (_syncedLanguageKeys.contains(langKey) ||
+        _inFlightLanguageKeys.contains(langKey)) {
+      return;
+    }
+    await syncKiwixCatalog(
+      silent: true,
+      languageOverride: langKey == '__all__' ? null : langKey,
+    );
   }
 
   Future<void> _handleTorrentEvent(TorrentProgressEvent event) async {
@@ -303,6 +326,10 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     state = state.copyWith(searchQuery: query);
   }
 
+  void setSortOrder(PackageSortOrder order) {
+    state = state.copyWith(sortOrder: order);
+  }
+
   /// Kiwix'in desteklediği tüm dilleri `/catalog/v2/languages` üzerinden çeker.
   Future<void> loadAllKiwixLanguages() async {
     if (state.hasLiveLanguages) return;
@@ -327,7 +354,12 @@ class SystemManagerController extends Notifier<SystemManagerState> {
     bool silent = false,
     String? languageOverride,
   }) async {
-    if (state.isFetchingKiwix) return;
+    final selectedLang = languageOverride ?? state.selectedLanguageCode;
+    final syncKey = (selectedLang != null && selectedLang != 'global')
+        ? selectedLang
+        : '__all__';
+    if (_inFlightLanguageKeys.contains(syncKey)) return;
+    _inFlightLanguageKeys.add(syncKey);
     state = state.copyWith(isFetchingKiwix: true, clearKiwixError: true);
 
     try {
@@ -337,7 +369,6 @@ class SystemManagerController extends Notifier<SystemManagerState> {
         await loadAllKiwixLanguages();
       }
 
-      final selectedLang = languageOverride ?? state.selectedLanguageCode;
       final List<String>? isoLanguages =
           (selectedLang != null && selectedLang != 'global')
               ? [selectedLang]
@@ -351,10 +382,19 @@ class SystemManagerController extends Notifier<SystemManagerState> {
               iso639_3Languages: isoLanguages,
               count: 40,
               targetType: KasaPackageType.knowledgeZim,
+              preferredLanguageCode:
+                  (selectedLang != null && selectedLang != 'global')
+                      ? selectedLang
+                      : null,
             )
             .catchError((_) => const <MarketPackage>[]),
         kiwix
             .fetchSurvivalEntries(
+              iso639_3Languages: isoLanguages,
+            )
+            .catchError((_) => const <MarketPackage>[]),
+        kiwix
+            .fetchVideoEntries(
               iso639_3Languages: isoLanguages,
             )
             .catchError((_) => const <MarketPackage>[]),
@@ -365,9 +405,11 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       ]);
 
       if (!ref.mounted) return;
+      _syncedLanguageKeys.add(syncKey);
 
-      final worldMapEntries =
-          shouldFetchWorldMaps && results.length > 2 ? results[2] : const <MarketPackage>[];
+      final worldMapEntries = shouldFetchWorldMaps && results.length > 3
+          ? results[3]
+          : const <MarketPackage>[];
       if (worldMapEntries.isNotEmpty) {
         _hasLoadedWorldMaps = true;
       }
@@ -375,6 +417,7 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       final fetched = <MarketPackage>[
         ...results[0],
         ...results[1],
+        ...results[2],
         ...worldMapEntries,
       ];
 
@@ -394,17 +437,22 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       state = state.copyWith(
         catalog: byId.values.toList(),
         kiwixLiveCount: state.kiwixLiveCount + fetched.length,
-        isFetchingKiwix: false,
+        isFetchingKiwix: _inFlightLanguageKeys.length > 1,
       );
       await refreshInstalledAndStorage();
     } catch (e) {
       if (!ref.mounted) return;
       state = state.copyWith(
-        isFetchingKiwix: false,
+        isFetchingKiwix: _inFlightLanguageKeys.length > 1,
         kiwixError: silent
             ? null
             : 'Kiwix canlı kataloğuna ulaşılamadı (çevrimdışı katalog aktif).',
       );
+    } finally {
+      _inFlightLanguageKeys.remove(syncKey);
+      if (ref.mounted && _inFlightLanguageKeys.isEmpty && state.isFetchingKiwix) {
+        state = state.copyWith(isFetchingKiwix: false);
+      }
     }
   }
 
@@ -557,9 +605,10 @@ class SystemManagerController extends Notifier<SystemManagerState> {
       return;
     }
 
-    // Android'de Kiwix ZIM paketleri (Bilgi Arşivi ve Survival) için önce resmi `.zim.torrent` + `libtorrent4j` dene.
+    // Android'de Kiwix ZIM paketleri (Bilgi Arşivi, Video ve Survival) için önce resmi `.zim.torrent` + `libtorrent4j` dene.
     if (torrentService.isSupported &&
         (pkg.type == KasaPackageType.knowledgeZim ||
+            pkg.type == KasaPackageType.videoArchive ||
             pkg.type == KasaPackageType.survivalPack) &&
         parsedUri.host.contains('kiwix.org')) {
       try {

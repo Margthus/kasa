@@ -2,6 +2,7 @@
 enum KasaPackageType {
   aiModel,
   knowledgeZim,
+  videoArchive,
   offlineMap,
   survivalPack,
 }
