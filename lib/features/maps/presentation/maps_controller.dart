@@ -94,23 +94,30 @@ class MapsController extends Notifier<MapsState> {
     }
   }
 
-  Future<void> addWaypoint({
+  Future<String?> addWaypoint({
     required String name,
     required String category,
     required double latitude,
     required double longitude,
     String notes = '',
   }) async {
-    final repo = await ref.read(mapsRepositoryProvider.future);
-    if (repo == null) return;
-    await repo.addWaypoint(
-      name: name,
-      category: category,
-      latitude: latitude,
-      longitude: longitude,
-      notes: notes,
-    );
-    await loadAll();
+    try {
+      final repo = await ref.read(mapsRepositoryProvider.future);
+      if (repo == null) {
+        return 'Veritabanı henüz hazır değil. Tekrar deneyin.';
+      }
+      await repo.addWaypoint(
+        name: name,
+        category: category,
+        latitude: latitude,
+        longitude: longitude,
+        notes: notes,
+      );
+      await loadAll();
+      return null;
+    } catch (e) {
+      return 'Nokta kaydedilemedi: $e';
+    }
   }
 
   Future<void> deleteWaypoint(int id) async {

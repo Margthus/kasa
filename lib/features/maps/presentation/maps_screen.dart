@@ -116,26 +116,20 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
               );
             },
             layers: [
-              if (waypointFeatures.isNotEmpty)
-                CircleLayer(
-                  points: waypointFeatures,
-                  color: const .literal(KasaTheme.rustOrange),
-                  radius: const .literal(9),
-                  strokeColor: const .literal(Colors.white),
-                  strokeWidth: const .literal(2),
-                ),
-              if (gpsFeatures.isNotEmpty)
-                CircleLayer(
-                  points: gpsFeatures,
-                  color: const .literal(KasaTheme.tacticalTeal),
-                  radius: const .literal(10),
-                  strokeColor: const .literal(Colors.white),
-                  strokeWidth: const .literal(2.5),
-                ),
-            ],
-            children: const [
-              MapCompass(alignment: Alignment.topRight),
-              MapScalebar(alignment: Alignment.bottomLeft),
+              CircleLayer(
+                points: waypointFeatures,
+                color: const .literal(KasaTheme.rustOrange),
+                radius: const .literal(9),
+                strokeColor: const .literal(Colors.white),
+                strokeWidth: const .literal(2),
+              ),
+              CircleLayer(
+                points: gpsFeatures,
+                color: const .literal(KasaTheme.tacticalTeal),
+                radius: const .literal(10),
+                strokeColor: const .literal(Colors.white),
+                strokeWidth: const .literal(2.5),
+              ),
             ],
           ),
 
@@ -352,14 +346,29 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
       ),
     );
 
-    if (saved == true && nameCtrl.text.trim().isNotEmpty) {
-      await controller.addWaypoint(
-        name: nameCtrl.text,
+    if (saved == true) {
+      final currentCount = ref.read(mapsControllerProvider).waypoints.length;
+      final finalName = nameCtrl.text.trim().isNotEmpty
+          ? nameCtrl.text.trim()
+          : '${selectedCategory.label} #${currentCount + 1}';
+
+      final error = await controller.addWaypoint(
+        name: finalName,
         category: selectedCategory.label,
         latitude: latitude,
         longitude: longitude,
         notes: notesCtrl.text,
       );
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error ?? 'Nokta kaydedildi: $finalName',
+            ),
+          ),
+        );
+      }
     }
 
     nameCtrl.dispose();
