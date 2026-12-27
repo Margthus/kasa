@@ -56,7 +56,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             IconButton(
               tooltip: 'Modeli RAM\'den Boşalt',
               icon: const Icon(Icons.eject_rounded),
-              onPressed: () => controller.unloadModel(),
+              onPressed: state.isGenerating || state.isModelLoading
+                  ? null
+                  : () => controller.unloadModel(),
             ),
           if (state.messages.isNotEmpty)
             IconButton(

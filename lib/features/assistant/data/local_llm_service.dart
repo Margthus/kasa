@@ -107,6 +107,9 @@ class LocalLlmService {
   Future<void> unloadModel() async {
     try {
       await _controller?.stop();
+      // OpenMP (libggml-cpu) worker thread'lerinin aktif matris çarpımından
+      // güvenle çıkması için kısa bekleme (SIGSEGV koruması).
+      await Future<void>.delayed(const Duration(milliseconds: 400));
       await _controller?.dispose();
     } catch (_) {
       // Temizleme sırasında oluşan hataları yoksay.
