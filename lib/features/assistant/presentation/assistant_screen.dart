@@ -164,10 +164,68 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                             ],
                           ),
                           if (state.gpuSummary != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              state.gpuSummary!.displayBadge,
-                              style: Theme.of(context).textTheme.labelSmall,
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    state.gpuSummary!.displayBadge,
+                                    style:
+                                        Theme.of(context).textTheme.labelSmall,
+                                  ),
+                                ),
+                                FilterChip(
+                                  visualDensity: VisualDensity.compact,
+                                  label: const Text('RAG Bağlamı'),
+                                  selected: state.ragEnabled,
+                                  onSelected: state.isGenerating
+                                      ? null
+                                      : (_) => controller.toggleRag(),
+                                ),
+                              ],
+                            ),
+                          ] else ...[
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FilterChip(
+                                visualDensity: VisualDensity.compact,
+                                label: const Text('RAG Bağlamı'),
+                                selected: state.ragEnabled,
+                                onSelected: state.isGenerating
+                                    ? null
+                                    : (_) => controller.toggleRag(),
+                              ),
+                            ),
+                          ],
+                          if (state.activeRagSources.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: state.activeRagSources.map((src) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.primary
+                                        .withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '${src.typeBadge}: ${src.title}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                );
+                              }).toList(),
                             ),
                           ],
                           if (state.errorMessage != null) ...[

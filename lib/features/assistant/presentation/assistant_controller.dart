@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/database_provider.dart';
 import '../data/assistant_repository.dart';
 import '../data/local_llm_service.dart';
+import '../data/offline_rag_service.dart';
 import '../domain/local_model_info.dart';
 
 final localLlmServiceProvider = Provider<LocalLlmService>((ref) {
@@ -38,6 +39,8 @@ class AssistantState {
     this.messages = const [],
     this.streamingReply = '',
     this.isGenerating = false,
+    this.ragEnabled = true,
+    this.activeRagSources = const [],
     this.errorMessage,
   });
 
@@ -49,6 +52,8 @@ class AssistantState {
   final List<AssistantMessage> messages;
   final String streamingReply;
   final bool isGenerating;
+  final bool ragEnabled;
+  final List<RagSource> activeRagSources;
   final String? errorMessage;
 
   AssistantState copyWith({
@@ -61,6 +66,8 @@ class AssistantState {
     List<AssistantMessage>? messages,
     String? streamingReply,
     bool? isGenerating,
+    bool? ragEnabled,
+    List<RagSource>? activeRagSources,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -74,6 +81,8 @@ class AssistantState {
       messages: messages ?? this.messages,
       streamingReply: streamingReply ?? this.streamingReply,
       isGenerating: isGenerating ?? this.isGenerating,
+      ragEnabled: ragEnabled ?? this.ragEnabled,
+      activeRagSources: activeRagSources ?? this.activeRagSources,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -138,6 +147,13 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
+  void toggleRag() {
+    state = state.copyWith(
+      ragEnabled: !state.ragEnabled,
+      activeRagSources: !state.ragEnabled ? state.activeRagSources : const [],
+    );
+  }
+
   Future<void> unloadModel() async {
     await stopGeneration();
     await ref.read(localLlmServiceProvider).unloadModel();
@@ -181,10 +197,20 @@ class AssistantController extends Notifier<AssistantState> {
             ),
           ];
 
+    // RAG etkinse Survival Library, Harita Noktaları ve Bilgi Arşivinden bağlam çek.
+    var systemPrompt = OfflineRagService.baseSystemPrompt;
+    var ragSources = const <RagSource>[];
+    if (state.ragEnabled && repo != null) {
+      final rag = await OfflineRagService(db: repo.db).retrieve(text);
+      systemPrompt = rag.systemPrompt;
+      ragSources = rag.sources;
+    }
+
     state = state.copyWith(
       messages: updatedMessages,
       streamingReply: '',
       isGenerating: true,
+      activeRagSources: ragSources,
       clearError: true,
     );
 
@@ -192,7 +218,9 @@ class AssistantController extends Notifier<AssistantState> {
     final buffer = StringBuffer();
 
     await _genSub?.cancel();
-    _genSub = llm.generateChat(history: updatedMessages).listen(
+    _genSub = llm
+        .generateChat(history: updatedMessages, systemPrompt: systemPrompt)
+        .listen(
       (token) {
         buffer.write(token);
         state = state.copyWith(streamingReply: buffer.toString());
