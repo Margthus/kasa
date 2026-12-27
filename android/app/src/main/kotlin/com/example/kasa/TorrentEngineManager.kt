@@ -3,11 +3,13 @@ package com.example.kasa
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.EventChannel
+import org.libtorrent4j.AddTorrentParams
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
 import org.libtorrent4j.SettingsPack
 import org.libtorrent4j.Sha1Hash
+import org.libtorrent4j.StorageMode
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.swig.settings_pack
 import java.io.File
@@ -18,9 +20,13 @@ import java.util.concurrent.TimeUnit
 
 /**
  * KASA için hafif, seeding-kapalı Android `libtorrent4j` indirme motoru.
- * Kiwix `.zim.torrent` dosyalarını P2P + WebSeed hibrit olarak indirir.
+ * - WebSeed + P2P için optimize (`connectionsLimit = 200`, `max_out_request_queue = 500`).
+ * - Büyük ZIM dosyaları için `StorageMode.STORAGE_MODE_SPARSE`.
+ * - `TorrentForegroundService` yaşam döngüsüne bağlı çalışır.
  */
-class TorrentEngineManager {
+class TorrentEngineManager(
+    private val onActiveTasksChanged: ((activeCount: Int, summaryText: String?) -> Unit)? = null
+) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val session = SessionManager()
     private val activeTasks = ConcurrentHashMap<String, ActiveTorrentTask>()
@@ -47,6 +53,8 @@ class TorrentEngineManager {
         eventSink = sink
     }
 
+    fun activeCount(): Int = activeTasks.size
+
     @Synchronized
     private fun ensureStarted() {
         if (isStarted) return
@@ -54,11 +62,12 @@ class TorrentEngineManager {
         val settings = SettingsPack().apply {
             downloadRateLimit(0) // sınırsız indirme
             uploadRateLimit(16 * 1024) // minimal protokol trafiği (seeding kapalı)
-            connectionsLimit(80)
+            connectionsLimit(200)
             activeDownloads(3)
             activeSeeds(0)
+            setInteger(settings_pack.int_types.max_out_request_queue.swigValue(), 500)
             setBoolean(settings_pack.bool_types.enable_dht.swigValue(), true)
-            setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), false)
+            setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), true)
             setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), true)
         }
@@ -89,7 +98,13 @@ class TorrentEngineManager {
         if (existingHandle != null && existingHandle.isValid) {
             existingHandle.resume()
         } else {
-            session.download(info, saveDir)
+            // Büyük ZIM dosyalarında ön-tahsis kilitlenmesini önlemek için SPARSE depolama modu.
+            val addParams = AddTorrentParams().apply {
+                setTorrentInfo(info)
+                setSavePath(saveDir.absolutePath)
+                setStorageMode(StorageMode.STORAGE_MODE_SPARSE)
+            }
+            session.swig().async_add_torrent(addParams.swig())
         }
 
         val primaryName = if (info.numFiles() > 0) info.files().filePath(0) else info.name()
@@ -103,6 +118,7 @@ class TorrentEngineManager {
             isPaused = false
         )
         activeTasks[id] = task
+        notifyActiveChanged(primaryName)
 
         return mapOf(
             "id" to id,
@@ -154,6 +170,7 @@ class TorrentEngineManager {
                 "status" to "cancelled"
             )
         )
+        notifyActiveChanged(null)
     }
 
     private fun pollProgress() {
@@ -188,6 +205,7 @@ class TorrentEngineManager {
                         "localPath" to finalFile.absolutePath
                     )
                 )
+                notifyActiveChanged(null)
             } else if (!task.isPaused) {
                 emitEvent(
                     mapOf(
@@ -201,6 +219,12 @@ class TorrentEngineManager {
                 )
             }
         }
+    }
+
+    private fun notifyActiveChanged(summary: String?) {
+        val cb = onActiveTasksChanged ?: return
+        val count = activeTasks.size
+        mainHandler.post { cb(count, summary) }
     }
 
     private fun emitEvent(payload: Map<String, Any>) {

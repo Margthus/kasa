@@ -11,8 +11,6 @@ class MainActivity : FlutterFragmentActivity() {
         private const val TORRENT_EVENT_CHANNEL = "com.example.kasa/torrent_events"
     }
 
-    private val torrentEngine = TorrentEngineManager()
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -21,11 +19,11 @@ class MainActivity : FlutterFragmentActivity() {
             TORRENT_EVENT_CHANNEL
         ).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                torrentEngine.setEventSink(events)
+                TorrentForegroundService.engine.setEventSink(events)
             }
 
             override fun onCancel(arguments: Any?) {
-                torrentEngine.setEventSink(null)
+                TorrentForegroundService.engine.setEventSink(null)
             }
         })
 
@@ -43,28 +41,34 @@ class MainActivity : FlutterFragmentActivity() {
                         val saveDir = call.argument<String>("saveDir")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing saveDir", null)
 
-                        val meta = torrentEngine.startTorrent(id, torrentPath, saveDir)
+                        TorrentForegroundService.ensureRunning(applicationContext)
+                        val meta = TorrentForegroundService.engine.startTorrent(
+                            id,
+                            torrentPath,
+                            saveDir
+                        )
                         result.success(meta)
                     }
 
                     "pauseTorrent" -> {
                         val id = call.argument<String>("id")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing id", null)
-                        torrentEngine.pauseTorrent(id)
+                        TorrentForegroundService.engine.pauseTorrent(id)
                         result.success(true)
                     }
 
                     "resumeTorrent" -> {
                         val id = call.argument<String>("id")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing id", null)
-                        torrentEngine.resumeTorrent(id)
+                        TorrentForegroundService.ensureRunning(applicationContext)
+                        TorrentForegroundService.engine.resumeTorrent(id)
                         result.success(true)
                     }
 
                     "cancelTorrent" -> {
                         val id = call.argument<String>("id")
                             ?: return@setMethodCallHandler result.error("ARG", "Missing id", null)
-                        torrentEngine.cancelTorrent(id)
+                        TorrentForegroundService.engine.cancelTorrent(id)
                         result.success(true)
                     }
 
@@ -74,10 +78,5 @@ class MainActivity : FlutterFragmentActivity() {
                 result.error("TORRENT_ERROR", e.message ?: "Torrent engine error", null)
             }
         }
-    }
-
-    override fun onDestroy() {
-        torrentEngine.shutdown()
-        super.onDestroy()
     }
 }
