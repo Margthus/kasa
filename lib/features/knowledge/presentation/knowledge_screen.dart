@@ -1,22 +1,253 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/feature_placeholder_scaffold.dart';
+import '../../../core/downloads/download_package.dart';
+import '../../system_manager/domain/market_package.dart';
+import '../../system_manager/presentation/system_manager_controller.dart';
+import '../domain/knowledge_item.dart';
+import 'knowledge_controller.dart';
+import 'pdf_reader_screen.dart';
+import 'zim_reader_screen.dart';
 
-class KnowledgeScreen extends StatelessWidget {
+class KnowledgeScreen extends ConsumerWidget {
   const KnowledgeScreen({super.key});
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(knowledgeControllerProvider);
+    final controller = ref.read(knowledgeControllerProvider.notifier);
+    final visible = state.visibleItems;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Knowledge Base'),
+        actions: [
+          IconButton(
+            tooltip: 'Yenile',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => controller.loadItems(),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => controller.importFromDevice(),
+        icon: const Icon(Icons.upload_file_rounded),
+        label: const Text('PDF / ZIM Ekle'),
+      ),
+      body: state.items.isEmpty && state.searchQuery.isEmpty && !state.isLoading
+          ? _EmptyKnowledgeState(
+              onImportLocal: () => controller.importFromDevice(),
+              onOpenMarket: () {
+                ref
+                    .read(systemManagerControllerProvider.notifier)
+                    .setCategory(KasaPackageType.knowledgeZim);
+                context.push('/system-manager');
+              },
+            )
+          : CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: TextField(
+                      onChanged: controller.search,
+                      decoration: InputDecoration(
+                        hintText: 'ZIM ve PDF arşivinde ara (FTS5)...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: Theme.of(context).colorScheme.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 50,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: const Text('Tümü'),
+                            selected: state.selectedFilter == null,
+                            onSelected: (_) => controller.setFilter(null),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: const Text('ZIM (Kiwix)'),
+                            selected:
+                                state.selectedFilter == KnowledgeItemType.zim,
+                            onSelected: (_) =>
+                                controller.setFilter(KnowledgeItemType.zim),
+                          ),
+                        ),
+                        FilterChip(
+                          label: const Text('PDF'),
+                          selected:
+                              state.selectedFilter == KnowledgeItemType.pdf,
+                          onSelected: (_) =>
+                              controller.setFilter(KnowledgeItemType.pdf),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (visible.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text('Aramanızla eşleşen arşiv bulunamadı.'),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    sliver: SliverList.separated(
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final item = visible[index];
+                        final isZim = item.type == KnowledgeItemType.zim;
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.all(14),
+                            leading: CircleAvatar(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.16),
+                              child: Icon(
+                                isZim
+                                    ? Icons.public_rounded
+                                    : Icons.picture_as_pdf_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                            title: Text(
+                              item.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                isZim
+                                    ? 'ZIM • ${formatBytes(item.sizeBytes)}${item.articleCount != null ? ' • ${item.articleCount} madde' : ''}'
+                                    : 'PDF • ${formatBytes(item.sizeBytes)}',
+                              ),
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Sil',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () => controller.deleteItem(item),
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => isZim
+                                      ? ZimReaderScreen(item: item)
+                                      : PdfReaderScreen(item: item),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+class _EmptyKnowledgeState extends StatelessWidget {
+  const _EmptyKnowledgeState({
+    required this.onImportLocal,
+    required this.onOpenMarket,
+  });
+
+  final VoidCallback onImportLocal;
+  final VoidCallback onOpenMarket;
+
+  @override
   Widget build(BuildContext context) {
-    return const FeaturePlaceholderScaffold(
-      title: 'Knowledge Base',
-      subtitle: 'Çevrimdışı Wikipedia / Kiwix (.zim) arşivleri ve indekslenmiş referans PDF dokümanları.',
-      icon: Icons.menu_book_rounded,
-      phaseLabel: 'Faz 3 • libzim + pdfrx + SQLite FTS5',
-      plannedCapabilities: [
-        'C++ libzim native köprüsü ve yerel HTTP sunucu ile ZIM tarama',
-        'pdfrx ile hızlı PDF görüntüleme',
-        'Arka plan Isolate üzerinde PDF metin çıkarımı ve FTS5 tam metin araması',
-      ],
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 48,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Bilgi Arşivin Boş',
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Paket Marketi\'nden Kiwix/Wikipedia (.zim) indirebilir veya cihazındaki PDF / ZIM dosyalarını doğrudan içeri aktarabilirsin.',
+                  style: textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: onOpenMarket,
+                      icon: const Icon(Icons.storefront_rounded),
+                      label: const Text('Paket Marketi (ZIM)'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onImportLocal,
+                      icon: const Icon(Icons.upload_file_rounded),
+                      label: const Text('Cihazdan PDF / ZIM Ekle'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
