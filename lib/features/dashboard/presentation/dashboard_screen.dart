@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_provider.dart';
 import '../../../core/services/device_status_service.dart';
+import '../../../core/services/emergency_tools_service.dart';
 import '../../../core/storage/kasa_storage_breakdown.dart';
 import '../../../core/theme/kasa_theme.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../emergency_tools/presentation/compass_sheet.dart';
 
 class _ModuleCardData {
   const _ModuleCardData({
@@ -154,11 +157,19 @@ class DashboardScreen extends ConsumerWidget {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
               child: _OfflineSearchTrigger(
                 hint: s.dashboardSearchHint,
                 isEmergency: isEmergency,
                 onTap: () => _openGlobalSearchSheet(context, ref),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: RepaintBoundary(
+                child: _EmergencyQuickToolsBar(isEmergency: isEmergency),
               ),
             ),
           ),
@@ -252,6 +263,242 @@ class DashboardScreen extends ConsumerWidget {
           context.push(route);
         },
       ),
+    );
+  }
+}
+
+class _EmergencyQuickToolsBar extends ConsumerWidget {
+  const _EmergencyQuickToolsBar({required this.isEmergency});
+
+  final bool isEmergency;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(appStringsProvider);
+    final lang = ref.watch(kasaLanguageProvider);
+    final torchOn = ref.watch(torchControllerProvider);
+    final whistleOn = ref.watch(whistleControllerProvider);
+    final compassAsync = ref.watch(compassReadingProvider);
+    final compass = compassAsync.value;
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final compassSubLabel = (compass != null && compass.hasSensor)
+        ? '${compass.roundedDegrees}° ${compass.cardinalCode(lang)}'
+        : s.toolCompass;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      decoration: BoxDecoration(
+        color: isEmergency
+            ? Colors.black
+            : (isDark
+                  ? const Color(0xFF111318)
+                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isEmergency
+              ? colorScheme.primary.withValues(alpha: 0.75)
+              : colorScheme.outline.withValues(alpha: isDark ? 0.6 : 0.24),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.emergency_rounded,
+                  size: 13,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  s.quickToolsLabel,
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.3,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              // 1. Yuvarlak Fener Tuşu
+              _CircularToolButton(
+                label: s.toolFlashlight,
+                active: torchOn,
+                isEmergency: isEmergency,
+                accentColor: const Color(0xFFF5C542),
+                onTap: () async {
+                  final err =
+                      await ref.read(torchControllerProvider.notifier).toggle();
+                  if (err != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(err)),
+                    );
+                  }
+                },
+                child: Icon(
+                  torchOn
+                      ? Icons.flashlight_on_rounded
+                      : Icons.flashlight_off_rounded,
+                  size: 26,
+                  color: torchOn ? Colors.black : const Color(0xFFF5C542),
+                ),
+              ),
+
+              // 2. Gerçekten Çalışan Pusula
+              _CircularToolButton(
+                label: compassSubLabel,
+                active: false,
+                isEmergency: isEmergency,
+                accentColor: colorScheme.primary,
+                onTap: () => TacticalCompassSheet.show(context),
+                child: MiniCompassNeedle(
+                  heading: compass?.heading ?? 0,
+                  accentColor: colorScheme.primary,
+                  secondaryColor: colorScheme.onSurface,
+                  size: 30,
+                ),
+              ),
+
+              // 3. Konuşma Kılavuzu (16 Dil Acil Durum Sesli)
+              _CircularToolButton(
+                label: s.toolPhrasebook,
+                active: false,
+                isEmergency: isEmergency,
+                accentColor: KasaTheme.tacticalTeal,
+                onTap: () => context.push('/phrasebook'),
+                child: const Icon(
+                  Icons.record_voice_over_rounded,
+                  size: 25,
+                  color: KasaTheme.tacticalTeal,
+                ),
+              ),
+
+              // 4. Yuvarlak Düdük Tuşu
+              _CircularToolButton(
+                label: s.toolWhistle,
+                active: whistleOn,
+                isEmergency: isEmergency,
+                accentColor: const Color(0xFFEF5350),
+                onTap: () async {
+                  final err = await ref
+                      .read(whistleControllerProvider.notifier)
+                      .toggle();
+                  if (err != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(err)),
+                    );
+                  }
+                },
+                child: Icon(
+                  whistleOn ? Icons.graphic_eq_rounded : Icons.sports_rounded,
+                  size: 26,
+                  color: whistleOn ? Colors.white : const Color(0xFFEF5350),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircularToolButton extends StatelessWidget {
+  const _CircularToolButton({
+    required this.label,
+    required this.active,
+    required this.isEmergency,
+    required this.accentColor,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final bool active;
+  final bool isEmergency;
+  final Color accentColor;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveAccent = isEmergency ? colorScheme.primary : accentColor;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: effectiveAccent.withValues(alpha: 0.42),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Material(
+            color: active
+                ? effectiveAccent
+                : (isEmergency
+                      ? Colors.black
+                      : (isDark
+                            ? const Color(0xFF191D25)
+                            : colorScheme.surface)),
+            shape: CircleBorder(
+              side: BorderSide(
+                color: active
+                    ? effectiveAccent
+                    : effectiveAccent.withValues(alpha: isDark ? 0.45 : 0.35),
+                width: active ? 2.0 : 1.3,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              splashColor: effectiveAccent.withValues(alpha: 0.2),
+              child: Center(child: child),
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        SizedBox(
+          width: 74,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 10.5,
+              fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+              color: active ? effectiveAccent : colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1084,17 +1331,18 @@ class _GlobalOfflineSearchSheetState
     };
   }
 
-  String _labelForType(String sourceType) {
+  String _labelForType(String sourceType, AppStrings s) {
     return switch (sourceType) {
       'survival_guide' => 'Survival',
-      'map_waypoint' => 'Harita Noktası',
-      'knowledge_doc' => 'Bilgi Arşivi',
+      'map_waypoint' => s.sourceMapWaypoint,
+      'knowledge_doc' => s.sourceKnowledgeDoc,
       _ => 'KASA',
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = ref.watch(appStringsProvider);
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.72,
       child: Padding(
@@ -1105,7 +1353,7 @@ class _GlobalOfflineSearchSheetState
               children: [
                 Expanded(
                   child: Text(
-                    'Global Çevrimdışı Arama (FTS5)',
+                    s.globalSearchTitle,
                     style: Theme.of(context)
                         .textTheme
                         .titleMedium
@@ -1125,7 +1373,7 @@ class _GlobalOfflineSearchSheetState
               textInputAction: TextInputAction.search,
               onChanged: _onQueryChanged,
               decoration: InputDecoration(
-                hintText: 'Rehber, harita noktası veya belge ara...',
+                hintText: s.globalSearchHint,
                 prefixIcon: const Icon(Icons.search_rounded),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1136,9 +1384,9 @@ class _GlobalOfflineSearchSheetState
             if (_searching)
               const LinearProgressIndicator()
             else if (_results.isEmpty && _searchCtrl.text.trim().isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Eşleşen çevrimdışı kayıt bulunamadı.'),
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(s.globalSearchEmpty),
               )
             else
               Expanded(
@@ -1152,7 +1400,7 @@ class _GlobalOfflineSearchSheetState
                     return ListTile(
                       title: Text(item.title),
                       subtitle: Text(
-                        '${_labelForType(item.sourceType)} • ${item.snippet}',
+                        '${_labelForType(item.sourceType, s)} • ${item.snippet}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

@@ -1,34 +1,161 @@
 import 'package:material_ui/material_ui.dart';
 
-/// KASA'nın arayüz dilleri (şimdilik Türkçe ve İngilizce).
+part 'strings_tr_en.dart';
+part 'strings_eu_west.dart';
+part 'strings_eu_east.dart';
+part 'strings_mena_asia.dart';
+
+/// KASA'nın 18 arayüz dili (LTR + RTL tam destek).
 enum KasaLanguage {
   tr(
     code: 'tr',
     iso639_3: 'tur',
     nativeName: 'Türkçe',
+    englishName: 'Turkish',
     shortCode: 'TR',
   ),
   en(
     code: 'en',
     iso639_3: 'eng',
     nativeName: 'English',
+    englishName: 'English',
     shortCode: 'EN',
+  ),
+  es(
+    code: 'es',
+    iso639_3: 'spa',
+    nativeName: 'Español',
+    englishName: 'Spanish',
+    shortCode: 'ES',
+  ),
+  fr(
+    code: 'fr',
+    iso639_3: 'fra',
+    nativeName: 'Français',
+    englishName: 'French',
+    shortCode: 'FR',
+  ),
+  de(
+    code: 'de',
+    iso639_3: 'deu',
+    nativeName: 'Deutsch',
+    englishName: 'German',
+    shortCode: 'DE',
+  ),
+  it(
+    code: 'it',
+    iso639_3: 'ita',
+    nativeName: 'Italiano',
+    englishName: 'Italian',
+    shortCode: 'IT',
+  ),
+  pt(
+    code: 'pt',
+    iso639_3: 'por',
+    nativeName: 'Português',
+    englishName: 'Portuguese',
+    shortCode: 'PT',
+  ),
+  nl(
+    code: 'nl',
+    iso639_3: 'nld',
+    nativeName: 'Nederlands',
+    englishName: 'Dutch',
+    shortCode: 'NL',
+  ),
+  pl(
+    code: 'pl',
+    iso639_3: 'pol',
+    nativeName: 'Polski',
+    englishName: 'Polish',
+    shortCode: 'PL',
+  ),
+  uk(
+    code: 'uk',
+    iso639_3: 'ukr',
+    nativeName: 'Українська',
+    englishName: 'Ukrainian',
+    shortCode: 'UK',
+  ),
+  ru(
+    code: 'ru',
+    iso639_3: 'rus',
+    nativeName: 'Русский',
+    englishName: 'Russian',
+    shortCode: 'RU',
+  ),
+  ar(
+    code: 'ar',
+    iso639_3: 'ara',
+    nativeName: 'العربية',
+    englishName: 'Arabic',
+    shortCode: 'AR',
+    isRtl: true,
+  ),
+  he(
+    code: 'he',
+    iso639_3: 'heb',
+    nativeName: 'עברית',
+    englishName: 'Hebrew',
+    shortCode: 'HE',
+    isRtl: true,
+  ),
+  fa(
+    code: 'fa',
+    iso639_3: 'fas',
+    nativeName: 'فارسی',
+    englishName: 'Persian',
+    shortCode: 'FA',
+    isRtl: true,
+  ),
+  hi(
+    code: 'hi',
+    iso639_3: 'hin',
+    nativeName: 'हिन्दी',
+    englishName: 'Hindi',
+    shortCode: 'HI',
+  ),
+  zh(
+    code: 'zh',
+    iso639_3: 'zho',
+    nativeName: '中文',
+    englishName: 'Chinese',
+    shortCode: 'ZH',
+  ),
+  ja(
+    code: 'ja',
+    iso639_3: 'jpn',
+    nativeName: '日本語',
+    englishName: 'Japanese',
+    shortCode: 'JA',
+  ),
+  ko(
+    code: 'ko',
+    iso639_3: 'kor',
+    nativeName: '한국어',
+    englishName: 'Korean',
+    shortCode: 'KO',
   );
 
   const KasaLanguage({
     required this.code,
     required this.iso639_3,
     required this.nativeName,
+    required this.englishName,
     required this.shortCode,
+    this.isRtl = false,
   });
 
   final String code;
   final String iso639_3;
   final String nativeName;
+  final String englishName;
   final String shortCode;
+  final bool isRtl;
 
   Locale get locale => Locale(code);
-  TextDirection get textDirection => TextDirection.ltr;
+  TextDirection get textDirection =>
+      isRtl ? TextDirection.rtl : TextDirection.ltr;
 }
 
 class AppStrings {
@@ -154,10 +281,39 @@ class AppStrings {
     required this.mapsNoWaypoints,
     required this.mapsLayersTitle,
     required this.mapsWaypointNameHint,
+    required this.mapsSettingsTitle,
+    required this.mapsThemeTitle,
+    required this.mapsThemeDark,
+    required this.mapsThemeDarkSub,
+    required this.mapsThemeLight,
+    required this.mapsThemeLightSub,
     // System Manager
     required this.loadingLiveResources,
     required this.activeDownloadsTitle,
     required this.noActiveDownloads,
+    // Emergency Quick Tools
+    required this.quickToolsLabel,
+    required this.toolFlashlight,
+    required this.toolCompass,
+    required this.toolPhrasebook,
+    required this.toolWhistle,
+    required this.compassTitle,
+    required this.compassNoSensor,
+    required this.compassCalibrateHint,
+    required this.compassAccuracyHigh,
+    required this.compassAccuracyMedium,
+    required this.compassAccuracyLow,
+    required this.compassLevelLabel,
+    required this.phrasebookTitle,
+    required this.phrasebookSubtitle,
+    required this.phrasebookSearchHint,
+    required this.phrasebookTapToSpeak,
+    required this.phrasebookTtsMissing,
+    required this.phrasebookStopTooltip,
+    required this.phraseCatAll,
+    required this.phraseCatEmergency,
+    required this.phraseCatMedical,
+    required this.phraseCatNeeds,
   });
 
   final String dashboardSearchHint;
@@ -281,275 +437,60 @@ class AppStrings {
   final String mapsNoWaypoints;
   final String mapsLayersTitle;
   final String mapsWaypointNameHint;
+  final String mapsSettingsTitle;
+  final String mapsThemeTitle;
+  final String mapsThemeDark;
+  final String mapsThemeDarkSub;
+  final String mapsThemeLight;
+  final String mapsThemeLightSub;
   // System Manager
   final String loadingLiveResources;
   final String activeDownloadsTitle;
   final String noActiveDownloads;
+  // Emergency Quick Tools
+  final String quickToolsLabel;
+  final String toolFlashlight;
+  final String toolCompass;
+  final String toolPhrasebook;
+  final String toolWhistle;
+  final String compassTitle;
+  final String compassNoSensor;
+  final String compassCalibrateHint;
+  final String compassAccuracyHigh;
+  final String compassAccuracyMedium;
+  final String compassAccuracyLow;
+  final String compassLevelLabel;
+  final String phrasebookTitle;
+  final String phrasebookSubtitle;
+  final String phrasebookSearchHint;
+  final String phrasebookTapToSpeak;
+  final String phrasebookTtsMissing;
+  final String phrasebookStopTooltip;
+  final String phraseCatAll;
+  final String phraseCatEmergency;
+  final String phraseCatMedical;
+  final String phraseCatNeeds;
 
-  static AppStrings of(KasaLanguage lang) => _byLanguage[lang]!;
-
-  static const Map<KasaLanguage, AppStrings> _byLanguage = {
-    KasaLanguage.tr: AppStrings._(
-      dashboardSearchHint: 'Çevrimdışı arşivde ara (FTS5)...',
-      dashboardModulesLabel: 'SİSTEM MODÜLLERİ',
-      dashboardActiveSystems: '6 MODÜL',
-      navHome: 'Ana Sayfa',
-      navAi: 'AI',
-      navMaps: 'Harita',
-      navMarket: 'Kaynaklar',
-      storageBreakdownTitle: 'DEPOLAMA DAĞILIMI',
-      storageMapsLabel: 'Harita',
-      storageOtherLabel: 'Diğer',
-      storageFreeLabel: 'Boş',
-      mostStableLabel: 'En Stabil',
-      settingsTitle: 'Ayarlar',
-      appearanceSection: 'Görünüm ve Pil Profili',
-      languageSection: 'Uygulama Dili / App Language',
-      systemInfoSection: 'Sistem Bilgisi',
-      dbEncryptionTitle: 'Veritabanı Şifreleme',
-      searchEngineTitle: 'Arama Motoru',
-      themeDarkLabel: 'Koyu • Rust Turuncusu',
-      themeOledLabel: 'Acil Durum • OLED Siyah',
-      themeLightLabel: 'Açık',
-      marketTitle: 'Kaynaklar',
-      offlineStorageTitle: 'Çevrimdışı Depolama',
-      installedPackagesSummary:
-          'kurulu paket • Tüm içerikler isteğe bağlı indirilir',
-      searchPackagesHint: 'Model, Wikipedia, harita veya rehber ara...',
-      allCategories: 'Tümü',
-      allLanguages: 'Tüm Diller',
-      globalLanguage: 'Global',
-      moreLanguages: 'Tüm Kiwix Dilleri',
-      searchLanguageHint: 'Dil adı veya ISO kodu ara (örn: tur, deu, jpn)...',
-      catAiModels: 'AI Modelleri',
-      catKnowledge: 'Bilgi Arşivi',
-      catVideos: 'Videolar',
-      catMaps: 'Haritalar',
-      catSurvival: 'Survival',
-      sortDefault: 'Varsayılan Sıralama',
-      sortSizeAsc: 'Boyut: Küçükten Büyüğe',
-      sortSizeDesc: 'Boyut: Büyükten Küçüğe',
-      noPackagesFound: 'Seçilen filtrelere uygun paket bulunamadı.',
-      downloadLabel: 'İndir',
-      pauseLabel: 'Duraklat',
-      resumeLabel: 'Devam Et',
-      cancelLabel: 'İptal',
-      deleteLabel: 'Sil',
-      retryLabel: 'Tekrar Dene',
-      installedLabel: 'Kurulu',
-      verifyingSha256: 'SHA-256 bütünlüğü doğrulanıyor...',
-      deleteDialogTitle: 'Paketi Sil',
-      cancelAction: 'Vazgeç',
-      subAi: 'Çevrimdışı GGUF asistan',
-      subKnowledge: 'Kiwix / ZIM ve PDF arşivi',
-      subMaps: 'Vektör harita ve GPS',
-      subSurvival: 'Acil durum rehberleri',
-      subVault: 'Şifreli notlar ve belgeler',
-      subMarket: 'Kaynaklar ve depolama',
-      aiUnloadTooltip: 'Modeli RAM\'den Boşalt',
-      aiClearChatTooltip: 'Sohbeti Temizle',
-      aiRefreshTooltip: 'Modelleri Yenile',
-      aiLoadButton: 'Yükle',
-      aiReadyLabel: 'Hazır',
-      aiRagContext: 'RAG Bağlamı',
-      aiReadyPrompt:
-          'Model RAM\'de hazır. İnternet olmadan istediğini sorabilirsin.',
-      aiAutoLoadPrompt:
-          'Soru gönderdiğinde seçili GGUF modeli otomatik olarak cihazına yüklenecek.',
-      aiThinking: 'Düşünüyor...',
-      aiInputHint: 'Çevrimdışı asistana sor...',
-      aiNoModelTitle: 'Henüz Yerel AI Modeli Kurulu Değil',
-      aiNoModelSubtitle:
-          'Kaynaklar\'dan Gemma 4 E2B veya Qwen 2.5 GGUF modellerini indirebilir ya da cihazındaki bir .gguf dosyasını ekleyebilirsin.',
-      aiOpenAssetsButton: 'Kaynaklar (AI Modelleri)',
-      aiImportGgufButton: 'Cihazdan .GGUF Ekle',
-      globalSearchTitle: 'Global Çevrimdışı Arama (FTS5)',
-      globalSearchHint: 'Rehber, harita noktası veya belge ara...',
-      globalSearchEmpty: 'Eşleşen çevrimdışı kayıt bulunamadı.',
-      sourceMapWaypoint: 'Harita Noktası',
-      sourceKnowledgeDoc: 'Bilgi Arşivi',
-      knowledgeSearchHint: 'ZIM ve PDF arşivinde ara (FTS5)...',
-      knowledgeEmptySearch: 'Aramanızla eşleşen arşiv bulunamadı.',
-      knowledgeEmptyTitle: 'Bilgi Arşivin Boş',
-      knowledgeEmptySubtitle:
-          'Kaynaklar\'dan Kiwix/Wikipedia (.zim) indirebilir veya cihazındaki PDF / ZIM dosyalarını doğrudan içeri aktarabilirsin.',
-      knowledgeOpenAssetsButton: 'Kaynaklar (ZIM)',
-      knowledgeImportButton: 'Cihazdan PDF / ZIM Ekle',
-      knowledgeAddFab: 'PDF / ZIM Ekle',
-      refreshLabel: 'Yenile',
-      survivalSearchHint: 'Rehberlerde ara (FTS5)...',
-      survivalEmptySearch: 'Aramanızla eşleşen rehber bulunamadı.',
-      survivalEmptyTitle: 'Henüz Survival Paketi Kurulu Değil',
-      survivalEmptySubtitle:
-          'KASA hafif kalmak için gömülü veri içermez. İstediğin dildeki acil durum ve ilk yardım rehberlerini Kaynaklar üzerinden indirebilirsin.',
-      survivalDownloadButton: 'Kaynaklar\'dan İndir',
-      survivalChecklistSteps: 'kontrol adımı',
-      survivalKiwixArchive: 'Resmi Kiwix Arşivi',
-      survivalArticlesWord: 'madde',
-      vaultLockTooltip: 'Kasayı Kilitle',
-      vaultNewNoteButton: 'Yeni Not',
-      vaultSearchHint: 'Şifreli notlarda ara (FTS5)...',
-      vaultEmptyNotes:
-          'Henüz şifreli not yok.\n"Yeni Not" ile ilk kaydını ekleyebilirsin.',
-      vaultSetupPinTitle: 'Kasa PIN\'i Belirle',
-      vaultLockedTitle: 'Personal Vault Kilitli',
-      vaultSetupPinSubtitle:
-          'Kişisel notlarını ve AES-256 şifreli dosyalarını korumak için 4–8 haneli bir PIN oluştur.',
-      vaultLockedSubtitle:
-          'Devam etmek için PIN kodunu gir veya biyometrik doğrulama kullan.',
-      vaultNewPinHint: 'Yeni PIN (4–8 hane)',
-      vaultCreateUnlockButton: 'PIN Oluştur ve Aç',
-      vaultUnlockButton: 'Kilidi Aç',
-      vaultBiometricButton: 'Biyometrik ile Aç',
-      vaultNewNoteTitle: 'Yeni Şifreli Not',
-      vaultTitleLabel: 'Başlık',
-      vaultTagsLabel: 'Etiketler (virgülle ayır)',
-      vaultContentLabel: 'İçerik',
-      saveAction: 'Kaydet',
-      mapsWaypointsTooltip: 'Kayıtlı Noktalar',
-      mapsDefaultLayer: 'OpenFreeMap Dark (Varsayılan)',
-      mapsDefaultLayerSub: 'Ücretsiz global vektör harita',
-      mapsGpsCopied: 'GPS koordinatı kopyalandı.',
-      mapsGpsHint:
-          'Konum almak için sağ alttaki GPS butonuna bas • Uzun bas: Nokta ekle',
-      mapsNoWaypoints:
-          'Henüz kayıtlı nokta yok. Haritada uzun basarak veya sağ alttaki + butonundan nokta ekleyebilirsin.',
-      mapsLayersTitle: 'Harita Katmanları & Çevrimdışı Paketler',
-      mapsWaypointNameHint: 'Nokta Adı (örn: Su Kaynağı, Toplanma Alanı)',
-      loadingLiveResources: 'Canlı kaynaklar yükleniyor...',
-      activeDownloadsTitle: 'Aktif İndirmeler',
-      noActiveDownloads: 'Şu anda inen kaynak yok.',
-    ),
-    KasaLanguage.en: AppStrings._(
-      dashboardSearchHint: 'Search offline archive (FTS5)...',
-      dashboardModulesLabel: 'CORE MODULES',
-      dashboardActiveSystems: '6 MODULES',
-      navHome: 'Home',
-      navAi: 'AI',
-      navMaps: 'Maps',
-      navMarket: 'Assets',
-      storageBreakdownTitle: 'STORAGE BREAKDOWN',
-      storageMapsLabel: 'Maps',
-      storageOtherLabel: 'Other',
-      storageFreeLabel: 'Free',
-      mostStableLabel: 'Most Stable',
-      settingsTitle: 'Settings',
-      appearanceSection: 'Appearance & Battery Profile',
-      languageSection: 'App Language',
-      systemInfoSection: 'System Info',
-      dbEncryptionTitle: 'Database Encryption',
-      searchEngineTitle: 'Search Engine',
-      themeDarkLabel: 'Dark • Rust Orange',
-      themeOledLabel: 'Emergency • OLED Black',
-      themeLightLabel: 'Light',
-      marketTitle: 'Assets',
-      offlineStorageTitle: 'Offline Storage',
-      installedPackagesSummary:
-          'installed packages • All data is downloaded on demand',
-      searchPackagesHint: 'Search models, Wikipedia, maps, or guides...',
-      allCategories: 'All',
-      allLanguages: 'All Languages',
-      globalLanguage: 'Global',
-      moreLanguages: 'All Kiwix Languages',
-      searchLanguageHint: 'Search language name or ISO code (e.g. tur, deu, jpn)...',
-      catAiModels: 'AI Models',
-      catKnowledge: 'Knowledge Base',
-      catVideos: 'Videos',
-      catMaps: 'Maps',
-      catSurvival: 'Survival',
-      sortDefault: 'Default Order',
-      sortSizeAsc: 'Size: Small → Large',
-      sortSizeDesc: 'Size: Large → Small',
-      noPackagesFound: 'No packages match your current filters.',
-      downloadLabel: 'Download',
-      pauseLabel: 'Pause',
-      resumeLabel: 'Resume',
-      cancelLabel: 'Cancel',
-      deleteLabel: 'Delete',
-      retryLabel: 'Retry',
-      installedLabel: 'Installed',
-      verifyingSha256: 'Verifying SHA-256 integrity...',
-      deleteDialogTitle: 'Delete Package',
-      cancelAction: 'Cancel',
-      subAi: 'Offline GGUF assistant',
-      subKnowledge: 'Kiwix / ZIM & PDF archive',
-      subMaps: 'Vector maps & GPS',
-      subSurvival: 'Emergency field guides',
-      subVault: 'Encrypted notes & files',
-      subMarket: 'Assets & storage',
-      aiUnloadTooltip: 'Unload model from RAM',
-      aiClearChatTooltip: 'Clear Chat',
-      aiRefreshTooltip: 'Refresh Models',
-      aiLoadButton: 'Load',
-      aiReadyLabel: 'Ready',
-      aiRagContext: 'RAG Context',
-      aiReadyPrompt:
-          'Model is ready in RAM. Ask anything completely offline.',
-      aiAutoLoadPrompt:
-          'The selected GGUF model will load automatically when you send a message.',
-      aiThinking: 'Thinking...',
-      aiInputHint: 'Ask the offline assistant...',
-      aiNoModelTitle: 'No Local AI Model Installed Yet',
-      aiNoModelSubtitle:
-          'Download Gemma 4 E2B or Qwen 2.5 GGUF models from Assets, or import a .gguf file from your device.',
-      aiOpenAssetsButton: 'Assets (AI Models)',
-      aiImportGgufButton: 'Import .GGUF from Device',
-      globalSearchTitle: 'Global Offline Search (FTS5)',
-      globalSearchHint: 'Search guides, map waypoints, or documents...',
-      globalSearchEmpty: 'No matching offline records found.',
-      sourceMapWaypoint: 'Map Waypoint',
-      sourceKnowledgeDoc: 'Knowledge Base',
-      knowledgeSearchHint: 'Search ZIM & PDF archive (FTS5)...',
-      knowledgeEmptySearch: 'No matching archive items found.',
-      knowledgeEmptyTitle: 'Your Knowledge Base Is Empty',
-      knowledgeEmptySubtitle:
-          'Download Kiwix/Wikipedia (.zim) from Assets or import PDF / ZIM files directly from your device.',
-      knowledgeOpenAssetsButton: 'Assets (ZIM)',
-      knowledgeImportButton: 'Import PDF / ZIM',
-      knowledgeAddFab: 'Add PDF / ZIM',
-      refreshLabel: 'Refresh',
-      survivalSearchHint: 'Search guides (FTS5)...',
-      survivalEmptySearch: 'No matching survival guides found.',
-      survivalEmptyTitle: 'No Survival Pack Installed Yet',
-      survivalEmptySubtitle:
-          'KASA ships with zero bundled bloat. Download emergency and first-aid guides in your language from Assets.',
-      survivalDownloadButton: 'Download from Assets',
-      survivalChecklistSteps: 'checklist steps',
-      survivalKiwixArchive: 'Official Kiwix Archive',
-      survivalArticlesWord: 'articles',
-      vaultLockTooltip: 'Lock Vault',
-      vaultNewNoteButton: 'New Note',
-      vaultSearchHint: 'Search encrypted notes (FTS5)...',
-      vaultEmptyNotes:
-          'No encrypted notes yet.\nTap "New Note" to create your first entry.',
-      vaultSetupPinTitle: 'Set Vault PIN',
-      vaultLockedTitle: 'Personal Vault Locked',
-      vaultSetupPinSubtitle:
-          'Create a 4–8 digit PIN to protect your private notes and AES-256 encrypted files.',
-      vaultLockedSubtitle:
-          'Enter your PIN or use biometrics to unlock.',
-      vaultNewPinHint: 'New PIN (4–8 digits)',
-      vaultCreateUnlockButton: 'Create PIN & Unlock',
-      vaultUnlockButton: 'Unlock',
-      vaultBiometricButton: 'Unlock with Biometrics',
-      vaultNewNoteTitle: 'New Encrypted Note',
-      vaultTitleLabel: 'Title',
-      vaultTagsLabel: 'Tags (comma-separated)',
-      vaultContentLabel: 'Content',
-      saveAction: 'Save',
-      mapsWaypointsTooltip: 'Saved Waypoints',
-      mapsDefaultLayer: 'OpenFreeMap Dark (Default)',
-      mapsDefaultLayerSub: 'Free global vector map',
-      mapsGpsCopied: 'GPS coordinates copied.',
-      mapsGpsHint:
-          'Tap the GPS button below to get a fix • Long-press to add a waypoint',
-      mapsNoWaypoints:
-          'No saved waypoints yet. Long-press on the map or tap + to add one.',
-      mapsLayersTitle: 'Map Layers & Offline Packs',
-      mapsWaypointNameHint: 'Waypoint Name (e.g. Water Source, Rally Point)',
-      loadingLiveResources: 'Loading live assets...',
-      activeDownloadsTitle: 'Active Downloads',
-      noActiveDownloads: 'No active downloads.',
-    ),
-  };
+  static AppStrings of(KasaLanguage lang) {
+    return switch (lang) {
+      KasaLanguage.tr => _stringsTr,
+      KasaLanguage.en => _stringsEn,
+      KasaLanguage.es => _stringsEs,
+      KasaLanguage.fr => _stringsFr,
+      KasaLanguage.de => _stringsDe,
+      KasaLanguage.it => _stringsIt,
+      KasaLanguage.pt => _stringsPt,
+      KasaLanguage.nl => _stringsNl,
+      KasaLanguage.pl => _stringsPl,
+      KasaLanguage.uk => _stringsUk,
+      KasaLanguage.ru => _stringsRu,
+      KasaLanguage.ar => _stringsAr,
+      KasaLanguage.he => _stringsHe,
+      KasaLanguage.fa => _stringsFa,
+      KasaLanguage.hi => _stringsHi,
+      KasaLanguage.zh => _stringsZh,
+      KasaLanguage.ja => _stringsJa,
+      KasaLanguage.ko => _stringsKo,
+    };
+  }
 }

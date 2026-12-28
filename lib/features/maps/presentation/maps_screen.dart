@@ -1,10 +1,11 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre/maplibre.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/downloads/download_package.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
 import '../../../core/theme/kasa_theme.dart';
 import '../../system_manager/domain/market_package.dart';
 import '../../system_manager/presentation/system_manager_controller.dart';
@@ -24,16 +25,33 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
 
   // Varsayılan başlangıç kamerası (Türkiye / Avrupa merkezi).
   static const _defaultCenter = Geographic(lon: 32.8597, lat: 39.9334);
+  Geographic _cameraCenter = _defaultCenter;
+  double _cameraZoom = 5.5;
 
   MapStyle _resolveStyle(MapsState state) {
+    final isLight = state.mapTheme == MapThemeMode.light;
     final activePack = state.activePack;
     if (activePack != null) {
       final repo = ref.read(mapsRepositoryProvider).asData?.value;
       if (repo != null) {
-        return MapStyle.json(repo.buildOfflineStyleJson(activePack));
+        return MapStyle.json(
+          repo.buildOfflineStyleJson(activePack, isLight: isLight),
+        );
       }
     }
-    return const MapStyle.url(MapsRepository.defaultOnlineDarkStyleUrl);
+    return MapStyle.url(
+      isLight
+          ? MapsRepository.defaultOnlineLightStyleUrl
+          : MapsRepository.defaultOnlineDarkStyleUrl,
+    );
+  }
+
+  void _captureCameraBeforeReload() {
+    final cam = _mapController?.camera;
+    if (cam != null) {
+      _cameraCenter = cam.center;
+      _cameraZoom = cam.zoom;
+    }
   }
 
   Future<void> _flyTo(double lat, double lon, {double zoom = 14}) async {
@@ -49,8 +67,9 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(mapsControllerProvider);
     final controller = ref.read(mapsControllerProvider.notifier);
-    final colorScheme = Theme.of(context).colorScheme;
+    final s = ref.watch(appStringsProvider);
     final style = _resolveStyle(state);
+    final isLightMap = state.mapTheme == MapThemeMode.light;
 
     final waypointFeatures = state.waypoints
         .map(
@@ -80,31 +99,43 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
         title: const Text('Offline Maps'),
         actions: [
           IconButton(
-            tooltip: 'Kayıtlı Noktalar (${state.waypoints.length})',
+            tooltip: '${s.mapsWaypointsTooltip} (${state.waypoints.length})',
             icon: Badge(
               isLabelVisible: state.waypoints.isNotEmpty,
               label: Text('${state.waypoints.length}'),
               child: const Icon(Icons.bookmark_rounded),
             ),
-            onPressed: () => _openWaypointsSheet(context, state, controller),
+            onPressed: () =>
+                _openWaypointsSheet(context, state, controller, s),
           ),
           IconButton(
-            tooltip: 'Harita Paketleri',
+            tooltip: s.mapsLayersTitle,
             icon: const Icon(Icons.layers_rounded),
-            onPressed: () => _openPacksSheet(context, state, controller),
+            onPressed: () => _openPacksSheet(context, state, controller, s),
+          ),
+          IconButton(
+            tooltip: s.mapsSettingsTitle,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () =>
+                _openMapSettingsSheet(context, state, controller, s),
           ),
         ],
       ),
       body: Stack(
         children: [
           MapLibreMap(
+            key: ValueKey(
+              '${state.activePack?.id ?? 'online'}_${state.mapTheme.name}',
+            ),
             options: MapOptions(
               style: style,
-              initCamera: const CameraUpdate.position(
-                center: _defaultCenter,
-                zoom: 5.5,
+              initCamera: CameraUpdate.position(
+                center: _cameraCenter,
+                zoom: _cameraZoom,
               ),
-              loadColor: KasaTheme.darkBackground,
+              loadColor: isLightMap
+                  ? const Color(0xFFF4F5F7)
+                  : KasaTheme.darkBackground,
             ),
             onMapCreated: (c) => _mapController = c,
             onLongClick: (event) {
@@ -132,96 +163,6 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
                 strokeWidth: const .literal(2.5),
               ),
             ],
-          ),
-
-          // Üst GPS & Aktif Harita HUD Kartı
-          Positioned(
-            top: 12,
-            left: 12,
-            right: 64,
-            child: Card(
-              color: colorScheme.surface.withValues(alpha: 0.92),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          state.activePack != null
-                              ? Icons.offline_pin_rounded
-                              : Icons.public_rounded,
-                          size: 16,
-                          color: colorScheme.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            state.activePack != null
-                                ? 'Çevrimdışı: ${state.activePack!.name} (${state.activePack!.format.toUpperCase()})'
-                                : 'OpenFreeMap Dark (Harita paketi seçilebilir)',
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    if (state.gpsFix != null)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'GPS: ${state.gpsFix!.formattedCoords}  •  ±${state.gpsFix!.accuracyMeters.round()}m  •  ${state.gpsFix!.altitudeMeters.round()}m',
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () {
-                              Clipboard.setData(
-                                ClipboardData(
-                                  text: state.gpsFix!.formattedCoords,
-                                ),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('GPS koordinatı kopyalandı.'),
-                                  duration: Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                            child: Icon(
-                              Icons.copy_rounded,
-                              size: 16,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      )
-                    else if (state.gpsError != null)
-                      Text(
-                        state.gpsError!,
-                        style: Theme.of(context)
-                            .textTheme
-                            .labelSmall
-                            ?.copyWith(color: colorScheme.error),
-                      )
-                    else
-                      Text(
-                        'Konum almak için sağ alttaki GPS butonuna bas • Uzun bas: Nokta ekle',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                  ],
-                ),
-              ),
-            ),
           ),
 
           // Sağ Alt Aksiyon Butonları (GPS & Waypoint Ekle)
@@ -322,6 +263,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
     BuildContext context,
     MapsState state,
     MapsController controller,
+    AppStrings s,
   ) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -333,7 +275,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Kayıtlı Noktalar (${state.waypoints.length})',
+              '${s.mapsWaypointsTooltip} (${state.waypoints.length})',
               style: Theme.of(ctx)
                   .textTheme
                   .titleMedium
@@ -341,11 +283,11 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
             ),
             const SizedBox(height: 10),
             if (state.waypoints.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    'Henüz kayıtlı nokta yok. Haritada uzun basarak veya sağ alttaki + butonundan nokta ekleyebilirsin.',
+                    s.mapsNoWaypoints,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -390,6 +332,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
     BuildContext context,
     MapsState state,
     MapsController controller,
+    AppStrings s,
   ) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -401,7 +344,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Harita Katmanları & Çevrimdışı Paketler',
+              s.mapsLayersTitle,
               style: Theme.of(ctx)
                   .textTheme
                   .titleMedium
@@ -410,8 +353,8 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
             const SizedBox(height: 10),
             ListTile(
               leading: const Icon(Icons.public_rounded),
-              title: const Text('OpenFreeMap Dark (Varsayılan)'),
-              subtitle: const Text('Ücretsiz global vektör harita'),
+              title: Text(s.mapsDefaultLayer),
+              subtitle: Text(s.mapsDefaultLayerSub),
               trailing: state.activePack == null
                   ? Icon(
                       Icons.check_rounded,
@@ -419,6 +362,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
                     )
                   : null,
               onTap: () {
+                _captureCameraBeforeReload();
                 controller.selectPack(null);
                 Navigator.of(ctx).pop();
               },
@@ -437,6 +381,7 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
                       )
                     : null,
                 onTap: () {
+                  _captureCameraBeforeReload();
                   controller.selectPack(pack);
                   Navigator.of(ctx).pop();
                 },
@@ -474,6 +419,71 @@ class _MapsScreenState extends ConsumerState<MapsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _openMapSettingsSheet(
+    BuildContext context,
+    MapsState state,
+    MapsController controller,
+    AppStrings s,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) {
+        final colorScheme = Theme.of(ctx).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.mapsThemeTitle,
+                style: Theme.of(ctx)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(Icons.dark_mode_rounded),
+                title: Text(s.mapsThemeDark),
+                subtitle: Text(s.mapsThemeDarkSub),
+                trailing: state.mapTheme == MapThemeMode.dark
+                    ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                    : null,
+                onTap: () {
+                  _captureCameraBeforeReload();
+                  controller.setMapTheme(MapThemeMode.dark);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+              const SizedBox(height: 6),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(Icons.light_mode_rounded),
+                title: Text(s.mapsThemeLight),
+                subtitle: Text(s.mapsThemeLightSub),
+                trailing: state.mapTheme == MapThemeMode.light
+                    ? Icon(Icons.check_circle_rounded, color: colorScheme.primary)
+                    : null,
+                onTap: () {
+                  _captureCameraBeforeReload();
+                  controller.setMapTheme(MapThemeMode.light);
+                  Navigator.of(ctx).pop();
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

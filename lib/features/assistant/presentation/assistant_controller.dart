@@ -197,11 +197,15 @@ class AssistantController extends Notifier<AssistantState> {
             ),
           ];
 
-    // RAG etkinse Survival Library, Harita Noktaları ve Bilgi Arşivinden bağlam çek.
+    // RAG etkinse ZIM arşivleri (HTML + gömülü PDF), PDF dosyaları ve FTS5'ten bağlam çek.
     var systemPrompt = OfflineRagService.baseSystemPrompt;
     var ragSources = const <RagSource>[];
     if (state.ragEnabled && repo != null) {
-      final rag = await OfflineRagService(db: repo.db).retrieve(text);
+      final paths = await ref.read(storagePathsProvider.future);
+      final rag = await OfflineRagService(
+        db: repo.db,
+        paths: paths,
+      ).retrieve(text);
       systemPrompt = rag.systemPrompt;
       ragSources = rag.sources;
     }
@@ -216,6 +220,13 @@ class AssistantController extends Notifier<AssistantState> {
 
     final llm = ref.read(localLlmServiceProvider);
     final buffer = StringBuffer();
+    var lastUiPush = DateTime.fromMillisecondsSinceEpoch(0);
+    Timer? flushTimer;
+
+    void pushStreamingToUi() {
+      lastUiPush = DateTime.now();
+      state = state.copyWith(streamingReply: buffer.toString());
+    }
 
     await _genSub?.cancel();
     _genSub = llm
@@ -223,9 +234,25 @@ class AssistantController extends Notifier<AssistantState> {
         .listen(
       (token) {
         buffer.write(token);
-        state = state.copyWith(streamingReply: buffer.toString());
+        final elapsed = DateTime.now().difference(lastUiPush).inMilliseconds;
+        if (elapsed >= 60) {
+          flushTimer?.cancel();
+          flushTimer = null;
+          pushStreamingToUi();
+        } else {
+          flushTimer ??= Timer(
+            Duration(milliseconds: 60 - elapsed),
+            () {
+              flushTimer = null;
+              if (state.isGenerating) {
+                pushStreamingToUi();
+              }
+            },
+          );
+        }
       },
       onError: (Object error) async {
+        flushTimer?.cancel();
         state = state.copyWith(
           isGenerating: false,
           streamingReply: '',
@@ -233,6 +260,7 @@ class AssistantController extends Notifier<AssistantState> {
         );
       },
       onDone: () async {
+        flushTimer?.cancel();
         final finalReply = buffer.toString().trim();
         if (finalReply.isNotEmpty) {
           await repo?.saveMessage(

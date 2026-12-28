@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/downloads/download_package.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
 import '../../system_manager/domain/market_package.dart';
 import '../../system_manager/presentation/system_manager_controller.dart';
 import '../domain/knowledge_item.dart';
@@ -17,6 +19,7 @@ class KnowledgeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(knowledgeControllerProvider);
     final controller = ref.read(knowledgeControllerProvider.notifier);
+    final s = ref.watch(appStringsProvider);
     final visible = state.visibleItems;
 
     return Scaffold(
@@ -25,7 +28,7 @@ class KnowledgeScreen extends ConsumerWidget {
         title: const Text('Knowledge Base'),
         actions: [
           IconButton(
-            tooltip: 'Yenile',
+            tooltip: s.refreshLabel,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => controller.loadItems(),
           ),
@@ -34,16 +37,17 @@ class KnowledgeScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => controller.importFromDevice(),
         icon: const Icon(Icons.upload_file_rounded),
-        label: const Text('PDF / ZIM Ekle'),
+        label: Text(s.knowledgeAddFab),
       ),
       body: state.items.isEmpty && state.searchQuery.isEmpty && !state.isLoading
           ? _EmptyKnowledgeState(
+              s: s,
               onImportLocal: () => controller.importFromDevice(),
               onOpenMarket: () {
                 ref
                     .read(systemManagerControllerProvider.notifier)
                     .setCategory(KasaPackageType.knowledgeZim);
-                context.push('/system-manager');
+                context.go('/system-manager');
               },
             )
           : CustomScrollView(
@@ -56,7 +60,7 @@ class KnowledgeScreen extends ConsumerWidget {
                       onChanged: controller.search,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'ZIM ve PDF arşivinde ara (FTS5)...',
+                        hintText: s.knowledgeSearchHint,
                         prefixIcon: const Icon(Icons.search_rounded),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surface,
@@ -89,7 +93,7 @@ class KnowledgeScreen extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: FilterChip(
-                            label: const Text('Tümü'),
+                            label: Text(s.allCategories),
                             selected: state.selectedFilter == null,
                             onSelected: (_) => controller.setFilter(null),
                           ),
@@ -116,10 +120,10 @@ class KnowledgeScreen extends ConsumerWidget {
                   ),
                 ),
                 if (visible.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: Text('Aramanızla eşleşen arşiv bulunamadı.'),
+                      child: Text(s.knowledgeEmptySearch),
                     ),
                   )
                 else
@@ -188,10 +192,12 @@ class KnowledgeScreen extends ConsumerWidget {
 
 class _EmptyKnowledgeState extends StatelessWidget {
   const _EmptyKnowledgeState({
+    required this.s,
     required this.onImportLocal,
     required this.onOpenMarket,
   });
 
+  final AppStrings s;
   final VoidCallback onImportLocal;
   final VoidCallback onOpenMarket;
 
@@ -216,7 +222,7 @@ class _EmptyKnowledgeState extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Bilgi Arşivin Boş',
+                  s.knowledgeEmptyTitle,
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -224,7 +230,7 @@ class _EmptyKnowledgeState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Kaynaklar\'dan Kiwix/Wikipedia (.zim) indirebilir veya cihazındaki PDF / ZIM dosyalarını doğrudan içeri aktarabilirsin.',
+                  s.knowledgeEmptySubtitle,
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -237,12 +243,12 @@ class _EmptyKnowledgeState extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onOpenMarket,
                       icon: const Icon(Icons.storefront_rounded),
-                      label: const Text('Kaynaklar (ZIM)'),
+                      label: Text(s.knowledgeOpenAssetsButton),
                     ),
                     OutlinedButton.icon(
                       onPressed: onImportLocal,
                       icon: const Icon(Icons.upload_file_rounded),
-                      label: const Text('Cihazdan PDF / ZIM Ekle'),
+                      label: Text(s.knowledgeImportButton),
                     ),
                   ],
                 ),

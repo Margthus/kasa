@@ -6,10 +6,13 @@ import 'package:kasa/features/system_manager/data/kiwix_opds_service.dart';
 void main() {
   final service = KiwixOpdsService();
 
-  test('app UI exposes TR and EN with ISO 639-3 codes', () {
-    expect(KasaLanguage.values, hasLength(2));
+  test('app UI exposes 18 languages with ISO 639-3 codes', () {
+    expect(KasaLanguage.values, hasLength(18));
     expect(KasaLanguage.tr.iso639_3, 'tur');
     expect(KasaLanguage.en.iso639_3, 'eng');
+    for (final lang in KasaLanguage.values) {
+      expect(AppStrings.of(lang).settingsTitle, isNotEmpty);
+    }
   });
 
   test('parses Kiwix /catalog/v2/languages OPDS feed sorted by entry count', () {

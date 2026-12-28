@@ -15,6 +15,8 @@ class MainActivity : FlutterFragmentActivity() {
         private const val KIWIX_METHOD_CHANNEL = "com.example.kasa/kiwix"
         private const val TELEMETRY_METHOD_CHANNEL = "com.example.kasa/telemetry"
         private const val CONNECTIVITY_EVENT_CHANNEL = "com.example.kasa/connectivity"
+        private const val EMERGENCY_TOOLS_CHANNEL = "com.example.kasa/emergency_tools"
+        private const val COMPASS_EVENT_CHANNEL = "com.example.kasa/compass"
     }
 
     private val kiwixServerManager = KiwixServerManager()
@@ -22,6 +24,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val telemetryExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var telemetryManager: DeviceTelemetryManager? = null
+    private var emergencyToolsManager: EmergencyToolsManager? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -119,6 +122,27 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(true)
                     }
 
+                    "searchZims" -> {
+                        val zimPaths = call.argument<List<String>>("zimPaths") ?: emptyList()
+                        val queries = call.argument<List<String>>("queries") ?: emptyList()
+                        val maxResults = call.argument<Int>("maxResults") ?: 3
+                        kiwixExecutor.execute {
+                            try {
+                                val hits = kiwixServerManager.searchZims(
+                                    applicationContext,
+                                    zimPaths,
+                                    queries,
+                                    maxResults,
+                                )
+                                mainHandler.post { result.success(hits) }
+                            } catch (e: Throwable) {
+                                mainHandler.post {
+                                    result.error("KIWIX_SEARCH_ERROR", e.message ?: "ZIM search error", null)
+                                }
+                            }
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             } catch (e: Throwable) {
@@ -165,9 +189,63 @@ class MainActivity : FlutterFragmentActivity() {
                 telemetry.setConnectivityListener(null)
             }
         })
+
+        val emergencyTools = emergencyToolsManager ?: EmergencyToolsManager(applicationContext).also {
+            emergencyToolsManager = it
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            EMERGENCY_TOOLS_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "hasTorch" -> result.success(emergencyTools.hasTorch())
+                    "setTorch" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        result.success(emergencyTools.setTorch(enabled))
+                    }
+                    "setWhistle" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        result.success(emergencyTools.setWhistle(enabled))
+                    }
+                    "warmUpTts" -> {
+                        emergencyTools.warmUpTts()
+                        result.success(true)
+                    }
+                    "speak" -> {
+                        val text = call.argument<String>("text")
+                            ?: return@setMethodCallHandler result.error("ARG", "Missing text", null)
+                        val locale = call.argument<String>("locale") ?: "en-US"
+                        result.success(emergencyTools.speak(text, locale))
+                    }
+                    "stopSpeaking" -> {
+                        emergencyTools.stopSpeaking()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Throwable) {
+                result.error("EMERGENCY_TOOL_ERROR", e.message ?: "Emergency tool error", null)
+            }
+        }
+
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            COMPASS_EVENT_CHANNEL
+        ).setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                emergencyTools.startCompass(events)
+            }
+
+            override fun onCancel(arguments: Any?) {
+                emergencyTools.stopCompass()
+            }
+        })
     }
 
     override fun onDestroy() {
+        emergencyToolsManager?.dispose()
         telemetryManager?.dispose()
         telemetryExecutor.shutdownNow()
         kiwixServerManager.stop()

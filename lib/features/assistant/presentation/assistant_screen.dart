@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/downloads/download_package.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
 import '../../system_manager/domain/market_package.dart';
 import '../../system_manager/presentation/system_manager_controller.dart';
 import '../domain/local_model_info.dart';
@@ -26,12 +28,18 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool instant = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollCtrl.hasClients) {
+      if (!_scrollCtrl.hasClients) return;
+      final max = _scrollCtrl.position.maxScrollExtent;
+      if (instant) {
+        if ((max - _scrollCtrl.offset).abs() < 180) {
+          _scrollCtrl.jumpTo(max);
+        }
+      } else {
         _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
+          max,
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
         );
       }
@@ -42,10 +50,11 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(assistantControllerProvider);
     final controller = ref.read(assistantControllerProvider.notifier);
+    final s = ref.watch(appStringsProvider);
     final colorScheme = Theme.of(context).colorScheme;
 
     if (state.streamingReply.isNotEmpty) {
-      _scrollToBottom();
+      _scrollToBottom(instant: true);
     }
 
     return Scaffold(
@@ -54,7 +63,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         actions: [
           if (state.isModelLoaded)
             IconButton(
-              tooltip: 'Modeli RAM\'den Boşalt',
+              tooltip: s.aiUnloadTooltip,
               icon: const Icon(Icons.eject_rounded),
               onPressed: state.isGenerating || state.isModelLoading
                   ? null
@@ -62,12 +71,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             ),
           if (state.messages.isNotEmpty)
             IconButton(
-              tooltip: 'Sohbeti Temizle',
+              tooltip: s.aiClearChatTooltip,
               icon: const Icon(Icons.delete_sweep_outlined),
               onPressed: () => controller.clearHistory(),
             ),
           IconButton(
-            tooltip: 'Modelleri Yenile',
+            tooltip: s.aiRefreshTooltip,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => controller.initialize(),
           ),
@@ -76,11 +85,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       body: state.installedModels.isEmpty
           ? _EmptyModelsState(
               gpuSummary: state.gpuSummary,
+              s: s,
               onOpenMarket: () {
                 ref
                     .read(systemManagerControllerProvider.notifier)
                     .setCategory(KasaPackageType.aiModel);
-                context.push('/system-manager');
+                context.go('/system-manager');
               },
               onImportGguf: () => controller.importLocalGguf(),
             )
@@ -148,11 +158,11 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                 FilledButton.tonal(
                                   onPressed: () =>
                                       controller.loadModel(state.activeModel!),
-                                  child: const Text('Yükle'),
+                                  child: Text(s.aiLoadButton),
                                 )
                               else
                                 Text(
-                                  'Hazır',
+                                  s.aiReadyLabel,
                                   style: Theme.of(context)
                                       .textTheme
                                       .labelMedium
@@ -176,7 +186,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                                 ),
                                 FilterChip(
                                   visualDensity: VisualDensity.compact,
-                                  label: const Text('RAG Bağlamı'),
+                                  label: Text(s.aiRagContext),
                                   selected: state.ragEnabled,
                                   onSelected: state.isGenerating
                                       ? null
@@ -190,7 +200,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                               alignment: Alignment.centerRight,
                               child: FilterChip(
                                 visualDensity: VisualDensity.compact,
-                                label: const Text('RAG Bağlamı'),
+                                label: Text(s.aiRagContext),
                                 selected: state.ragEnabled,
                                 onSelected: state.isGenerating
                                     ? null
@@ -252,8 +262,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                             padding: const EdgeInsets.all(24),
                             child: Text(
                               state.isModelLoaded
-                                  ? 'Model RAM\'de hazır. İnternet olmadan istediğini sorabilirsin.'
-                                  : 'Soru gönderdiğinde seçili GGUF modeli otomatik olarak cihazına yüklenecek.',
+                                  ? s.aiReadyPrompt
+                                  : s.aiAutoLoadPrompt,
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
@@ -269,7 +279,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                               return _ChatBubble(
                                 isUser: false,
                                 text: state.streamingReply.isEmpty
-                                    ? 'Düşünüyor...'
+                                    ? s.aiThinking
                                     : '${state.streamingReply} ▌',
                               );
                             }
@@ -297,7 +307,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                             textInputAction: TextInputAction.send,
                             onSubmitted: (_) => _send(controller),
                             decoration: InputDecoration(
-                              hintText: 'Çevrimdışı asistana sor...',
+                              hintText: s.aiInputHint,
                               filled: true,
                               fillColor: colorScheme.surface,
                               border: OutlineInputBorder(
@@ -392,11 +402,13 @@ class _ChatBubble extends StatelessWidget {
 class _EmptyModelsState extends StatelessWidget {
   const _EmptyModelsState({
     required this.gpuSummary,
+    required this.s,
     required this.onOpenMarket,
     required this.onImportGguf,
   });
 
   final DeviceGpuSummary? gpuSummary;
+  final AppStrings s;
   final VoidCallback onOpenMarket;
   final VoidCallback onImportGguf;
 
@@ -421,7 +433,7 @@ class _EmptyModelsState extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Henüz Yerel AI Modeli Kurulu Değil',
+                  s.aiNoModelTitle,
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -429,7 +441,7 @@ class _EmptyModelsState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Kaynaklar\'dan Gemma 4 E2B veya Qwen 2.5 GGUF modellerini indirebilir ya da cihazındaki bir .gguf dosyasını ekleyebilirsin.',
+                  s.aiNoModelSubtitle,
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -446,12 +458,12 @@ class _EmptyModelsState extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: onOpenMarket,
                       icon: const Icon(Icons.storefront_rounded),
-                      label: const Text('Kaynaklar (AI Modelleri)'),
+                      label: Text(s.aiOpenAssetsButton),
                     ),
                     OutlinedButton.icon(
                       onPressed: onImportGguf,
                       icon: const Icon(Icons.upload_file_rounded),
-                      label: const Text('Cihazdan .GGUF Ekle'),
+                      label: Text(s.aiImportGgufButton),
                     ),
                   ],
                 ),

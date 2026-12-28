@@ -87,7 +87,7 @@ class TorrentForegroundService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("KASA Paket Marketi")
+            .setContentTitle("KASA Kaynaklar")
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
@@ -111,7 +111,7 @@ class TorrentForegroundService : Service() {
 
     override fun onDestroy() {
         if (engine.activeCount() == 0) {
-            engine.shutdown()
+            engine.shutdownAsync()
         }
         instance = null
         super.onDestroy()

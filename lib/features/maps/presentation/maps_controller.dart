@@ -20,6 +20,11 @@ final mapsRepositoryProvider = FutureProvider<MapsRepository?>((ref) async {
   }
 });
 
+enum MapThemeMode {
+  dark,
+  light,
+}
+
 class MapsState {
   const MapsState({
     this.waypoints = const [],
@@ -28,6 +33,7 @@ class MapsState {
     this.gpsFix,
     this.isLocating = false,
     this.gpsError,
+    this.mapTheme = MapThemeMode.dark,
   });
 
   final List<WaypointItem> waypoints;
@@ -36,6 +42,7 @@ class MapsState {
   final GpsFix? gpsFix;
   final bool isLocating;
   final String? gpsError;
+  final MapThemeMode mapTheme;
 
   MapsState copyWith({
     List<WaypointItem>? waypoints,
@@ -46,6 +53,7 @@ class MapsState {
     bool? isLocating,
     String? gpsError,
     bool clearGpsError = false,
+    MapThemeMode? mapTheme,
   }) {
     return MapsState(
       waypoints: waypoints ?? this.waypoints,
@@ -54,6 +62,7 @@ class MapsState {
       gpsFix: gpsFix ?? this.gpsFix,
       isLocating: isLocating ?? this.isLocating,
       gpsError: clearGpsError ? null : (gpsError ?? this.gpsError),
+      mapTheme: mapTheme ?? this.mapTheme,
     );
   }
 }
@@ -133,6 +142,11 @@ class MapsController extends Notifier<MapsState> {
     } else {
       state = state.copyWith(activePack: pack);
     }
+  }
+
+  void setMapTheme(MapThemeMode theme) {
+    if (state.mapTheme == theme) return;
+    state = state.copyWith(mapTheme: theme);
   }
 
   Future<void> importMapPack() async {

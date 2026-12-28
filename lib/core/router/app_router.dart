@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/assistant/presentation/assistant_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
+import '../../features/emergency_tools/presentation/phrasebook_screen.dart';
 import '../../features/knowledge/presentation/knowledge_screen.dart';
 import '../../features/maps/presentation/maps_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -64,6 +65,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/vault',
         builder: (context, state) => const VaultScreen(),
+      ),
+      GoRoute(
+        path: '/phrasebook',
+        builder: (context, state) => const PhrasebookScreen(),
       ),
     ],
   );

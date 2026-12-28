@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/downloads/download_package.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
 import '../../knowledge/presentation/zim_reader_screen.dart';
 import '../../system_manager/domain/market_package.dart';
 import '../../system_manager/presentation/system_manager_controller.dart';
@@ -16,6 +18,7 @@ class SurvivalScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(survivalControllerProvider);
     final controller = ref.read(survivalControllerProvider.notifier);
+    final s = ref.watch(appStringsProvider);
     final visible = state.visibleGuides;
 
     return Scaffold(
@@ -24,7 +27,7 @@ class SurvivalScreen extends ConsumerWidget {
         title: const Text('Survival Library'),
         actions: [
           IconButton(
-            tooltip: 'Paketleri Yenile',
+            tooltip: s.refreshLabel,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => controller.loadGuides(),
           ),
@@ -32,11 +35,12 @@ class SurvivalScreen extends ConsumerWidget {
       ),
       body: state.isEmptyAll && state.searchQuery.isEmpty && !state.isLoading
           ? _EmptySurvivalState(
+              s: s,
               onOpenMarket: () {
                 ref
                     .read(systemManagerControllerProvider.notifier)
                     .setCategory(KasaPackageType.survivalPack);
-                context.push('/system-manager');
+                context.go('/system-manager');
               },
             )
           : CustomScrollView(
@@ -49,7 +53,7 @@ class SurvivalScreen extends ConsumerWidget {
                       onChanged: controller.search,
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        hintText: 'Rehberlerde ara (FTS5)...',
+                        hintText: s.survivalSearchHint,
                         prefixIcon: const Icon(Icons.search_rounded),
                         filled: true,
                         fillColor: Theme.of(context).colorScheme.surface,
@@ -83,7 +87,7 @@ class SurvivalScreen extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: FilterChip(
-                              label: const Text('Tümü'),
+                              label: Text(s.allCategories),
                               selected: state.selectedCategory == null,
                               onSelected: (_) => controller.setCategory(null),
                             ),
@@ -131,7 +135,7 @@ class SurvivalScreen extends ConsumerWidget {
                               ),
                             ),
                             subtitle: Text(
-                              'Resmi Kiwix Arşivi • ${formatBytes(zim.sizeBytes)}${zim.articleCount != null ? ' • ${zim.articleCount} madde' : ''}',
+                              '${s.survivalKiwixArchive} • ${formatBytes(zim.sizeBytes)}${zim.articleCount != null ? ' • ${zim.articleCount} ${s.survivalArticlesWord}' : ''}',
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () {
@@ -147,10 +151,10 @@ class SurvivalScreen extends ConsumerWidget {
                     ),
                   ),
                 if (visible.isEmpty && state.zimArchives.isEmpty)
-                  const SliverFillRemaining(
+                  SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
-                      child: Text('Aramanızla eşleşen rehber bulunamadı.'),
+                      child: Text(s.survivalEmptySearch),
                     ),
                   )
                 else
@@ -186,7 +190,7 @@ class SurvivalScreen extends ConsumerWidget {
                               child: Text(
                                 guide.checklistItems.isEmpty
                                     ? guide.category
-                                    : '${guide.category} • ${guide.checklistItems.length} kontrol adımı',
+                                    : '${guide.category} • ${guide.checklistItems.length} ${s.survivalChecklistSteps}',
                               ),
                             ),
                             trailing: const Icon(Icons.chevron_right_rounded),
@@ -210,8 +214,12 @@ class SurvivalScreen extends ConsumerWidget {
 }
 
 class _EmptySurvivalState extends StatelessWidget {
-  const _EmptySurvivalState({required this.onOpenMarket});
+  const _EmptySurvivalState({
+    required this.s,
+    required this.onOpenMarket,
+  });
 
+  final AppStrings s;
   final VoidCallback onOpenMarket;
 
   @override
@@ -235,7 +243,7 @@ class _EmptySurvivalState extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Henüz Survival Paketi Kurulu Değil',
+                  s.survivalEmptyTitle,
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -243,7 +251,7 @@ class _EmptySurvivalState extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'KASA hafif kalmak için gömülü veri içermez. İstediğin dildeki acil durum ve ilk yardım rehberlerini Kaynaklar üzerinden indirebilirsin.',
+                  s.survivalEmptySubtitle,
                   style: textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -251,7 +259,7 @@ class _EmptySurvivalState extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onOpenMarket,
                   icon: const Icon(Icons.storefront_rounded),
-                  label: const Text('Kaynaklar\'dan İndir'),
+                  label: Text(s.survivalDownloadButton),
                 ),
               ],
             ),

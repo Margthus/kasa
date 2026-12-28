@@ -215,10 +215,13 @@ void main() {
 
     expect(find.text('Ayarlar'), findsOneWidget);
     expect(find.text('Türkçe'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('Español'), findsNothing);
 
-    await tester.tap(find.text('English'));
+    // Dil seçici penceresini aç ve English seç.
+    await tester.tap(find.text('Türkçe'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Español'), findsOneWidget);
+    await tester.tap(find.text('English').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);

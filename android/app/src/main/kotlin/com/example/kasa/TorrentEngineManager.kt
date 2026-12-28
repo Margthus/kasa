@@ -28,6 +28,7 @@ class TorrentEngineManager(
     private val onActiveTasksChanged: ((activeCount: Int, summaryText: String?) -> Unit)? = null
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val lifecycleExecutor = Executors.newSingleThreadExecutor()
     private val session = SessionManager()
     private val activeTasks = ConcurrentHashMap<String, ActiveTorrentTask>()
 
@@ -260,13 +261,28 @@ class TorrentEngineManager(
         }
     }
 
+    fun shutdownAsync() {
+        scheduler?.shutdownNow()
+        scheduler = null
+        activeTasks.clear()
+        lifecycleExecutor.execute {
+            shutdown()
+        }
+    }
+
+    @Synchronized
     fun shutdown() {
         scheduler?.shutdownNow()
         scheduler = null
         activeTasks.clear()
         if (isStarted) {
-            session.stop()
-            isStarted = false
+            try {
+                session.stop()
+            } catch (_: Throwable) {
+                // Oturum kapanış hatalarını yut.
+            } finally {
+                isStarted = false
+            }
         }
     }
 }

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_provider.dart';
 import 'vault_controller.dart';
 
 class VaultScreen extends ConsumerStatefulWidget {
@@ -23,6 +25,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(vaultControllerProvider);
     final controller = ref.read(vaultControllerProvider.notifier);
+    final s = ref.watch(appStringsProvider);
 
     if (!state.isInitialized) {
       return const Scaffold(
@@ -31,7 +34,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     }
 
     if (!state.isUnlocked) {
-      return _buildLockGate(context, state, controller);
+      return _buildLockGate(context, state, controller, s);
     }
 
     return Scaffold(
@@ -40,7 +43,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         title: const Text('Personal Vault'),
         actions: [
           IconButton(
-            tooltip: 'Kasayı Kilitle',
+            tooltip: s.vaultLockTooltip,
             icon: const Icon(Icons.lock_rounded),
             onPressed: () {
               _pinController.clear();
@@ -50,9 +53,9 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCreateNoteDialog(context, controller),
+        onPressed: () => _showCreateNoteDialog(context, controller, s),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Yeni Not'),
+        label: Text(s.vaultNewNoteButton),
       ),
       body: Column(
         children: [
@@ -62,7 +65,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
               onChanged: controller.searchNotes,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Şifreli notlarda ara (FTS5)...',
+                hintText: s.vaultSearchHint,
                 prefixIcon: const Icon(Icons.search_rounded),
                 filled: true,
                 fillColor: Theme.of(context).colorScheme.surface,
@@ -83,11 +86,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
           ),
           Expanded(
             child: state.notes.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Henüz şifreli not yok.\n"Yeni Not" ile ilk kaydını ekleyebilirsin.',
+                        s.vaultEmptyNotes,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -153,6 +156,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     BuildContext context,
     VaultState state,
     VaultController controller,
+    AppStrings s,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -176,16 +180,14 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    isSetup ? 'Kasa PIN\'i Belirle' : 'Personal Vault Kilitli',
+                    isSetup ? s.vaultSetupPinTitle : s.vaultLockedTitle,
                     style: textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    isSetup
-                        ? 'Kişisel notlarını ve AES-256 şifreli dosyalarını korumak için 4–8 haneli bir PIN oluştur.'
-                        : 'Devam etmek için PIN kodunu gir veya biyometrik doğrulama kullan.',
+                    isSetup ? s.vaultSetupPinSubtitle : s.vaultLockedSubtitle,
                     textAlign: TextAlign.center,
                     style: textTheme.bodyMedium,
                   ),
@@ -196,7 +198,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                     keyboardType: TextInputType.number,
                     maxLength: 8,
                     decoration: InputDecoration(
-                      labelText: isSetup ? 'Yeni PIN (4–8 hane)' : 'PIN',
+                      labelText: isSetup ? s.vaultNewPinHint : 'PIN',
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -221,7 +223,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                           controller.unlockWithPin(pin);
                         }
                       },
-                      child: Text(isSetup ? 'PIN Oluştur ve Aç' : 'Kilidi Aç'),
+                      child: Text(
+                        isSetup
+                            ? s.vaultCreateUnlockButton
+                            : s.vaultUnlockButton,
+                      ),
                     ),
                   ),
                   if (!isSetup && state.biometricAvailable) ...[
@@ -231,7 +237,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
                       child: OutlinedButton.icon(
                         onPressed: controller.unlockWithBiometrics,
                         icon: const Icon(Icons.fingerprint_rounded),
-                        label: const Text('Biyometrik ile Aç'),
+                        label: Text(s.vaultBiometricButton),
                       ),
                     ),
                   ],
@@ -247,6 +253,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   Future<void> _showCreateNoteDialog(
     BuildContext context,
     VaultController controller,
+    AppStrings s,
   ) async {
     final titleCtrl = TextEditingController();
     final contentCtrl = TextEditingController();
@@ -255,27 +262,27 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Şifreli Not'),
+        title: Text(s.vaultNewNoteTitle),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Başlık'),
+                decoration: InputDecoration(labelText: s.vaultTitleLabel),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: tagsCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Etiketler (virgülle ayır)',
+                decoration: InputDecoration(
+                  labelText: s.vaultTagsLabel,
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: contentCtrl,
                 maxLines: 4,
-                decoration: const InputDecoration(labelText: 'İçerik'),
+                decoration: InputDecoration(labelText: s.vaultContentLabel),
               ),
             ],
           ),
@@ -283,11 +290,11 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(s.cancelAction),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Kaydet'),
+            child: Text(s.saveAction),
           ),
         ],
       ),

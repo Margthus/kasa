@@ -24,6 +24,10 @@ class MapsRepository {
   static const defaultOnlineDarkStyleUrl =
       'https://tiles.openfreemap.org/styles/dark';
 
+  /// Varsayılan ücretsiz OpenFreeMap açık (beyaz) vektör stili.
+  static const defaultOnlineLightStyleUrl =
+      'https://tiles.openfreemap.org/styles/bright';
+
   Future<List<WaypointItem>> getAllWaypoints() async {
     final rows = await (db.select(db.mapWaypoints)
           ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
@@ -116,15 +120,15 @@ class MapsRepository {
     return all.firstWhere((p) => p.id == fileName);
   }
 
-  /// Seçilen `.pmtiles` veya `.mbtiles` dosyası için KASA koyu taktiksel MapLibre Style JSON üretir.
-  String buildOfflineStyleJson(OfflineMapPack pack) {
+  /// Seçilen `.pmtiles` veya `.mbtiles` dosyası için KASA koyu veya beyaz MapLibre Style JSON üretir.
+  String buildOfflineStyleJson(OfflineMapPack pack, {bool isLight = false}) {
     final sourceUrl = pack.format == 'pmtiles'
         ? 'pmtiles://file://${pack.filePath}'
         : 'mbtiles://${pack.filePath}';
 
     final style = <String, dynamic>{
       'version': 8,
-      'name': 'KASA Offline Dark',
+      'name': isLight ? 'KASA Offline Light' : 'KASA Offline Dark',
       'sources': {
         'kasa_offline': {
           'type': 'vector',
@@ -135,14 +139,18 @@ class MapsRepository {
         {
           'id': 'background',
           'type': 'background',
-          'paint': {'background-color': '#0B0C0E'},
+          'paint': {
+            'background-color': isLight ? '#F4F5F7' : '#0B0C0E',
+          },
         },
         {
           'id': 'water',
           'type': 'fill',
           'source': 'kasa_offline',
           'source-layer': 'water',
-          'paint': {'fill-color': '#13202E'},
+          'paint': {
+            'fill-color': isLight ? '#B7D5EE' : '#13202E',
+          },
         },
         {
           'id': 'roads',
@@ -150,7 +158,7 @@ class MapsRepository {
           'source': 'kasa_offline',
           'source-layer': 'transportation',
           'paint': {
-            'line-color': '#383E4A',
+            'line-color': isLight ? '#B6BECB' : '#383E4A',
             'line-width': 1.4,
           },
         },
@@ -159,7 +167,9 @@ class MapsRepository {
           'type': 'fill',
           'source': 'kasa_offline',
           'source-layer': 'building',
-          'paint': {'fill-color': '#1C1F26'},
+          'paint': {
+            'fill-color': isLight ? '#E0E4EC' : '#1C1F26',
+          },
         },
         {
           'id': 'boundaries',
